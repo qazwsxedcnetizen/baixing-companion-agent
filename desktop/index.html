@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>白星</title>
+<link rel="icon" href="data:,">  <!-- 空图标：省掉浏览器对 /favicon.ico 的 404 -->
+
+<style>
+  :root {
+    /* ★ 必须**逗号分隔**！下面用的是 `rgba(var(--ink), α)` ——
+       它展开成 `rgba(26, 23, 20, α)` 才合法。
+       若写成空格分隔（`26 23 20`），展开成 `rgba(26 23 20, α)` → **整条声明被浏览器丢弃**，
+       而且**不报任何错** —— 氛围条会凭空消失（踩过这个坑）。 */
+    --ink: 26, 23, 20;             /* 墨（RGB 分量） */
+    --paper: #f6f3ec;              /* 纸 */
+    --paper-rgb: 246, 243, 236;    /* 纸的 RGB 分量 —— 宣纸 veil 要拿它调透明度 */
+    --line: #e2dcd0;               /* 分隔线 */
+    --hairline: #ece6d8;           /* 比 --line 更淡一档：日期分隔、面板内的细线 */
+    --line-strong: #c9c0ae;        /* 输入框聚焦时的描边 */
+    --dim: #6f6a61;                /* 次要文字 */
+    --faint: #a09a8d;              /* 再淡一档：占位符、角落的字 */
+    /* ★ 她的气泡原来只有 5.5% 墨色 —— 叠在水彩画上等于没有边界，字像直接浮在画上。
+       现在提到 7.5%，再加一道 4% 的细边；背景那层柔焦纸（.chat::before）也是为这件事。 */
+    --bubble-her: rgba(255, 255, 255, .42);
+    --bubble-her-low: rgba(255, 255, 255, .26);
+    --bubble-me: #eae1d1;          /* 我的气泡偏暖，一眼分得开 */
+    /* 面板/输入框：要读成"纸"，不是"玻璃" —— 太透的话窗外的雨会穿透它（像面板里在下雨） */
+    --panel-bg: rgba(var(--paper-rgb), .74);
+    --field-bg: rgba(var(--paper-rgb), .74);
+  }
+
+  /* ── 夜 ──────────────────────────────────────────────
+     同一套变量换一组值：**纸变深、墨变浅** —— 她的屋里天黑着，窗还亮着。
+     氛围条的语义没变（暖 = 笔痕重），只是那笔痕在暗处成了**光**。 */
+  :root[data-theme="dark"] {
+    --ink: 232, 227, 216;
+    --paper: #191816;
+    --paper-rgb: 25, 24, 22;
+    --line: #302d28;
+    --hairline: #242119;
+    --line-strong: #4a453d;
+    --dim: #9b948a;
+    --faint: #7a746a;
+    --bubble-her: rgba(var(--ink), .13);
+    --bubble-her-low: rgba(var(--ink), .06);
+    --bubble-me: #443b2e;
+    --panel-bg: rgba(var(--paper-rgb), .74);
+    --field-bg: rgba(var(--paper-rgb), .62);
+  }
+
+  /* ── 设计 token：字号 / 间距 / 圆角 / 动效 ─────────────
+     与昼夜无关，两套主题共用，所以**单列一块**，不塞进上面两套主题里
+     （`tests/test_ui.py` ⑤ 要求深色块和浅色块的变量集合一致，混进去只会让它变吵）。
+     之前字号是 17 / 15.5 / 15 / 14 / 12.5 / 12 / 11.5 / 11 / 10.5 随手定的，
+     没有节奏；现在收成 6 档，页面里一律走变量。 */
+  :root {
+    --fs-caption: 11px;
+    --fs-meta: 12.5px;
+    --fs-note: 13.5px;
+    --fs-body: 16.5px;
+    --fs-lead: 19px;
+    --fs-display: 27px;
+    --sp-1: 4px; --sp-2: 8px; --sp-3: 12px;
+    --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+    --radius-sm: 9px; --radius-md: 14px; --radius-lg: 18px;
+    --rail-pad: 34px;               /* 聊天气泡列左右的呼吸位；窄屏在媒体查询里改成 16px */
+    --ease: cubic-bezier(.22, .61, .36, 1);
+    --ease-soft: cubic-bezier(.4, 0, .2, 1);
+    --dur-fast: .16s; --dur-base: .28s; --dur-slow: .6s;
+  }
+
+  /* 心情低的时候，界面整体也淡一档 —— 不是变红变冷，是"退开"（两套主题都适用） */
+  body[data-band="低"] { --dim: var(--faint); --bubble-her: var(--bubble-her-low); }
+
+  /* ★ 首帧禁动画：开机时"系统主题"和"你存的主题"常常不一致，
+     不加这个的话每次打开整页都会先淡一下（是真的会看见）。
+     服务端主题落定后由 JS 摘掉这个类。
+     ⚠️ 必须**连 body 自己一起禁**：原来只写了 `.booting *`，body 的
+        `transition: background/color .6s` 不在 `*` 里 —— 于是整页照样从
+        浅色往深色淡，文字在深底上会有一瞬间"看不见"（截图量出来的）。 */
+  .booting, .booting * { transition: none !important; }
+  * { box-sizing: border-box; }
+  /* ★ 统一 [hidden]：下面好几个元素自带 display:flex，浏览器默认的 hidden 规则
+     （display:none）会被它们盖掉 —— 于是"藏起来"的元素照样占位。（踩过） */
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; overflow: hidden; }   /* 客户端：整页不滚动 */
+  body {
+    background: var(--paper);
+    color: rgb(var(--ink));
+    font-family: "Songti SC", "STSong", "SimSun", "Noto Serif SC", Georgia, serif;
+    font-size: var(--fs-body);
+    line-height: 1.85;
+    display: flex;
+    transition: background .6s ease, color .6s ease;
+  }
+
+  /* ── 窗外（装饰，不吃事件）──────────────────────────────
+     ★ 是**她的窗外** —— life.md 第 4 节："老台门，二楼靠窗…窗外是一条河，
+       对岸有雨棚。" 现在是**真画面**（水彩画）。
+       （原先那层手画的 SVG 对岸 / 塔 / 乌篷船已删 —— 画里全都有了。）
+     ★ 两张画叠着：`day` 在下、`night` 在上，只调 night 的 opacity。
+       ★★ 能这么做的**前提**是两张构图一模一样 —— 半途才是"光在变"，
+          而不是两张画糊在一起（豆包出图时就是按同一构图要的夜景）。
+     ★ 我们是从**屋里**往外看，中间隔着 .veil（宣纸）——
+       窗外只给你一团朦胧的亮，不跟你抢字。 */
+  .window { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .back {
+    position: absolute; inset: 0;
+    background-position: center; background-size: cover; background-repeat: no-repeat;
+  }
+  .back.day { background-image: url("/static/backdrop/day.webp"); }
+  /* ★ 夜景只改 opacity（可插值、能平滑补间）—— 直接换 background-image 是
+     **不可插值**的，浏览器会硬切（氛围条踩过同一个坑）。 */
+  .back.night {
+    background-image: url("/static/backdrop/night.webp");
+    opacity: 0; transition: opacity 1.2s linear;
+  }
+  /* ★ 窗景跟**主题**走，不跟真实时间走。
+     否则白天切到夜主题时，浅色的白天画会顶着浅色文字 —— 标题会糊在亮底上（截图量到过）。
+     真实时间仍然管钟表、雨和立绘。 */
+  :root[data-theme="dark"] .back.night { opacity: 1; }
+  /* 雨天：窗外压一档、去点色 —— 同一个太阳，隔着雨看 */
+  body[data-weather="rain"] .back { filter: saturate(.55) brightness(.9); }
+
+  /* 雨：只在绍兴下雨的月份出现（后端给 data-weather="rain"）。
+     ⚠️ **不用 CSS 平铺画** —— 平铺出来的每条丝一模一样、间距均匀，那是壁纸不是雨。
+        真雨每条的长短/粗细/快慢/明暗都不同，只能**画**（见 JS 里的 rainTick）。
+     用 --ink：浅色下是墨丝，夜里是白丝（同一个"雨"的两种写法）。 */
+  .rain-canvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; transition: opacity 1.5s ease;
+  }
+  body[data-weather="rain"] .rain-canvas { opacity: 1; }
+
+  /* ── 宣纸：把窗外漫射成朦胧的一片亮 ────────────────────
+     ★ 这次改版的**主角**。窗外不直接给你看，是**透过一层纸**看 ——
+       老台门的木窗糊的本来就是纸。所以纸一变，整页的气质就跟着变。 */
+  .veil {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: rgba(var(--paper-rgb), .20);
+    /* ★ 不再整屏柔焦：窗外那幅画本身已经是雾面水彩，再 blur 1.5px
+       会把屋脊和河岸抹成一片灰。宣纸只留一层薄色，画面保持清楚。 */
+    transition: background .6s ease;
+  }
+  /* 夜里：纸更实一点 —— 否则正午的天光会从纸背后把暗室照穿 */
+  :root[data-theme="dark"] .veil { background: rgba(var(--paper-rgb), .18); }
+  /* 夜里看窗外，眼睛是适应过暗的 —— 把外面的光压一档。
+     不然"夜"主题撞上真实的**正午**，亮窗会把暗室照穿、浅字也浮在亮底上（对比度不够）。 */
+  :root[data-theme="dark"] .window { filter: brightness(.9) saturate(.95); }
+
+  /* 心情：纸上的墨气，越浓越暖。★ 只有这一层受心情控制（真实元素，能过渡 opacity） */
+  .wash {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background: radial-gradient(70vw 54vh at 50% -13%, rgba(var(--ink), 1), transparent 62%);
+    opacity: .13;
+    transition: opacity .9s ease;
+  }
+  /* 暗角：给这一窗景收个边 */
+  .vig {
+    position: fixed; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(44vw 32vh at 84% 106%, rgba(var(--ink), .07), transparent 62%),
+      radial-gradient(132% 114% at 50% 44%, transparent 54%, rgba(var(--ink), .05) 100%);
+  }
+  .app { position: relative; z-index: 1; flex: 1; display: flex; min-width: 0; }
+
+  /* ── 左：聊天 ─────────────────────────────────── */
+  .chat { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+
+  /* ── 读字的那块纸 ───────────────────────────────
+     ★ 窗外那张水彩细节太多，直接垫在字底下会"吃字" —— 她的话本来就是半透明的。
+       这层**边缘羽化的柔焦纸**里实外散：画还在，只是退成背景；右栏仍当"窗"，
+       两块面才有前后。`z-index:-1` 让它待在 header / 消息 / 输入区后面，
+       但在 .app 的层叠上下文里（.app 有 z-index:1），不会掉到窗景下面。 */
+  .chat::before {
+    content: "";
+    position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(to right,
+      rgba(var(--paper-rgb), 0) 0%,
+      rgba(var(--paper-rgb), .22) 14%,
+      rgba(var(--paper-rgb), .22) 86%,
+      rgba(var(--paper-rgb), 0) 100%);
+    /* ★ 这一层原本靠 blur 把画推远；现在画已经够淡，再糊就只剩一片灰。
+       只留纸色做对比度，把细节还给窗外。 */
+    -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to right, transparent 0, #000 14%, #000 86%, transparent 100%);
+    transition: background var(--dur-slow) ease;
+  }
+  :root[data-theme="dark"] .chat::before {
+    background: linear-gradient(to right,
+      rgba(var(--paper-rgb), 0) 0%,
+      rgba(var(--paper-rgb), .18) 14%,
+      rgba(var(--paper-rgb), .18) 86%,
+      rgba(var(--paper-rgb), 0) 100%);
+  }
+
+  /* 顶栏：聊天区自己的"她在场"。
+     ★ 以前她只活在右栏里，主区域打开是一列气泡，像留言板；
+       窄窗口把右栏一收，连名字都没了。这一条补的就是这件事 ——
+       名字 + 此刻的状态，够轻，不抢字。 */
+  .chat-head {
+    flex: none;
+    display: flex; align-items: center; gap: var(--sp-3);
+    max-width: calc(640px + var(--rail-pad) * 2); width: 100%;
+    margin: 0 auto; padding: 18px var(--rail-pad) 10px;   /* 和气泡列同一条左边线 */
+  }
+  .chat-head-main {
+    display: flex; align-items: baseline; gap: 10px;
+    flex: 1; min-width: 0;
+  }
+  .chat-name {
+    font-size: var(--fs-lead); letter-spacing: .2em;
+    white-space: nowrap; flex: none;
+  }
+  .chat-now {
+    font-size: var(--fs-meta); color: var(--dim);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    transition: color var(--dur-slow) ease;
+  }
+  /* 连接状态：一个点 + 一个字。断了才可点（重连）。 */
+  .conn {
+    flex: none; display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 7px; border: 0; border-radius: var(--radius-sm);
+    background: transparent; color: var(--dim);
+    font: inherit; font-size: var(--fs-caption); letter-spacing: .08em;
+    cursor: default; opacity: 1;
+    transition: background var(--dur-fast) ease, opacity var(--dur-fast) ease,
+                color var(--dur-slow) ease;
+  }
+  .conn:hover:not(:disabled) { background: rgba(var(--ink), .05); }
+  .conn[data-state="off"] { cursor: pointer; opacity: 1; color: var(--dim); }
+  .conn-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(var(--ink), .5);
+    transition: background var(--dur-base) ease, box-shadow var(--dur-base) ease;
+  }
+  .conn[data-state="off"] .conn-dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px rgba(var(--ink), .45);
+  }
+
+  /* 她的状态开关：点一下收起/展开右栏（窄窗口默认收起，右栏变成浮层） */
+  .icon-btn {
+    flex: none; width: 28px; height: 28px;
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0; border: 1px solid var(--line); border-radius: 50%;
+    background: transparent; color: var(--dim);
+    font: inherit; font-size: var(--fs-caption); letter-spacing: 0;
+    cursor: pointer;
+    transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease,
+                color var(--dur-fast) ease;
+  }
+  .icon-btn:hover { background: rgba(var(--ink), .05); border-color: var(--line-strong); color: rgb(var(--ink)); }
+  .icon-btn[aria-pressed="true"] { background: rgba(var(--ink), .07); }
+  .icon-btn[aria-pressed="true"] .icon-mark { opacity: 1; }
+  .icon-mark { opacity: .55; transition: opacity var(--dur-fast) ease; }
+
+  .log {
+    flex: 1; overflow-y: auto; padding: 10px var(--rail-pad) 6px;
+    /* ★ 两侧都预留滚动条位：只留右侧的话，消息列会比顶栏/输入框偏左 3px
+       （滚动条占掉的宽度），对齐线就断了。量过。 */
+    scrollbar-gutter: stable both-edges;
+  }
+  .thread {                       /* ★ 消息列收窄并居中 —— 左右不要离太远 */
+    max-width: 640px; margin: 0 auto; padding-bottom: 6px;
+    display: flex; flex-direction: column; gap: var(--sp-4);
+  }
+
+  /* 空状态：第一次打开（还没有历史）时，别给她看一块空白 */
+  .intro {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; min-height: 46vh; padding: 18px 0 6px;
+    text-align: center; animation: introIn .7s var(--ease) both;
+  }
+  .intro-name {
+    font-size: var(--fs-display); letter-spacing: .32em;
+    text-indent: .32em;               /* 字距会在末字后多留一份，补回来才真居中 */
+  }
+  .intro-line { font-size: var(--fs-note); color: var(--dim); letter-spacing: .06em; }
+  @keyframes introIn { from { opacity: 0; transform: translateY(8px); } }
+  /* 细滚动条 —— 默认那条太"系统"了，压不住水墨 */
+  .log::-webkit-scrollbar { width: 6px; }
+  .log::-webkit-scrollbar-track { background: transparent; }
+  .log::-webkit-scrollbar-thumb { background: rgba(var(--ink), .1); border-radius: 3px; }
+  .log::-webkit-scrollbar-thumb:hover { background: rgba(var(--ink), .2); }
+
+  /* ── 日期分隔：聊上几天之后，界面得有"天"的节奏 ── */
+  .daymark {
+    display: flex; align-items: center; gap: 14px;
+    margin: 16px 2px 4px;
+    font-size: 11.5px; letter-spacing: .18em; color: var(--faint);
+    transition: color .6s ease;
+  }
+  .daymark::before, .daymark::after {
+    content: ""; flex: 1; height: 1px; background: var(--hairline);
+    transition: background .6s ease;
+  }
+  .thread > .daymark:first-child { margin-top: 0; }
+
+  /* ── 消息 ─────────────────────────────────────── */
+  .msg { display: flex; align-items: flex-end; gap: var(--sp-2); }
+  /* 只有新说的话才浮上来 —— 历史消息一次性回显，全屏都在动会很吵 */
+  .msg.enter { animation: rise .34s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+  /* 我的话靠右：DOM 顺序是 [气泡][工具]，row-reverse 把它翻过来 */
+  .msg.me { flex-direction: row-reverse; }
+  .bubble {
+    max-width: 74%;
+    padding: 10px 16px 11px;
+    border-radius: var(--radius-md);
+    white-space: pre-wrap;
+    word-break: break-word;
+    font-size: var(--fs-body);
+    transition: background var(--dur-slow) ease;
+  }
+  /* 她的话像信笺：左上角收方，左缘压一道很淡的墨痕 */
+  .msg.her .bubble {
+    background: var(--bubble-her);
+    border-top-left-radius: 4px;
+    /* 左侧墨痕 + 一圈 4% 的细边：让气泡在画上有个"边界"，不用加重底色 */
+    box-shadow: inset 2px 0 0 rgba(var(--ink), .16),
+                inset 0 0 0 1px rgba(var(--ink), .05),
+                0 1px 2px rgba(var(--ink), .05),
+                0 10px 24px -18px rgba(var(--ink), .3);
+  }
+  /* 我的话像便条：右上角收方 */
+  .msg.me .bubble { background: var(--bubble-me); border-top-right-radius: 4px; }
+  /* 还没开口时别显示一个空盒子（她先来个停顿的时候会看到） */
+  .bubble:empty { display: none; }
+  /* 她"还在说"的时候，气泡尾巴缀一根闪的竖线 —— "话没说完" */
+  .msg.her.streaming .bubble::after {
+    content: ""; display: inline-block; width: 1px; height: 1em;
+    margin-left: 3px; vertical-align: -.12em;
+    background: rgba(var(--ink), .55);
+    animation: blink 1s steps(2) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* 消息尾巴：时间 + 复制。★ 平常藏着（hover / 键盘聚焦才出来）——
+     一列消息每行都挂个按钮会把"信"变成"记录"。 */
+  .msg-tools {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    padding-bottom: 2px; flex: none;
+    opacity: 0;
+    transition: opacity var(--dur-fast) ease;
+  }
+  .msg.me .msg-tools { align-items: flex-end; }
+  .msg:hover .msg-tools, .msg:focus-within .msg-tools { opacity: 1; }
+  /* 触屏没有 hover —— 那就常显半透明，不然功能等于不存在 */
+  @media (hover: none) { .msg-tools { opacity: .5; } }
+  .msg-time {
+    font-size: var(--fs-caption); color: var(--faint);
+    letter-spacing: .04em; white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .msg-copy {
+    padding: 1px 6px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--dim);
+    font: inherit; font-size: var(--fs-caption); line-height: 1.5;
+    cursor: pointer;
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .msg-copy:hover:not(:disabled) { background: rgba(var(--ink), .08); color: rgb(var(--ink)); }
+
+  .composer {
+    max-width: calc(640px + var(--rail-pad) * 2); width: 100%;
+    margin: 0 auto; padding: 10px var(--rail-pad) 22px;   /* 同 chat-head：与气泡列对齐 */
+  }
+  /* 你往上翻旧消息时她还在说 —— 别把你拽回底部，给你一个"新的话"的入口 */
+  .jump {
+    position: absolute; left: 50%; bottom: 92px; z-index: 3;
+    transform: translateX(-50%);
+    padding: 5px 14px;
+    border: 1px solid var(--line); border-radius: 999px;
+    background: var(--field-bg);
+    color: var(--dim); font-size: var(--fs-meta); letter-spacing: .08em;
+    cursor: pointer;
+    box-shadow: 0 4px 16px -8px rgba(var(--ink), .32);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    transition: background var(--dur-fast) ease, color var(--dur-fast) ease;
+  }
+  .jump:hover:not(:disabled) { background: var(--paper); color: rgb(var(--ink)); }
+  /* ★ 输入区收成"一只控件"：textarea 和按钮共用一个描边框。
+     以前是 textarea + 按钮两个各自带框的方块，像表单，不像在跟她说话。 */
+  .composer-field {
+    display: flex; align-items: flex-end; gap: var(--sp-2);
+    padding: 7px 7px 7px 15px;
+    background: var(--field-bg);
+    border: 1px solid var(--line); border-radius: var(--radius-lg);
+    transition: border-color var(--dur-base) ease, background var(--dur-slow) ease,
+                box-shadow var(--dur-base) ease;
+  }
+  .composer-field:focus-within {
+    border-color: var(--line-strong);
+    box-shadow: 0 2px 18px -8px rgba(var(--ink), .22);
+  }
+  textarea {
+    flex: 1; resize: none; max-height: 7em;
+    padding: 5px 0;
+    border: 0; outline: none; background: transparent;
+    color: inherit; font: inherit; line-height: 1.7;
+  }
+  textarea::placeholder { color: var(--faint); }
+  textarea:disabled { opacity: .5; cursor: default; }
+  .composer-actions { display: flex; align-items: center; gap: 6px; flex: none; }
+  /* 快捷键提示：只在聚焦时露出来 —— 平常它只是噪音 */
+  .composer-hint {
+    font-size: var(--fs-caption); color: var(--dim); letter-spacing: .04em;
+    white-space: nowrap; opacity: 0;
+    transition: opacity var(--dur-base) ease;
+  }
+  .composer-field:focus-within .composer-hint { opacity: 1; }
+  button {
+    padding: 9px 18px;
+    border: 1px solid var(--line); border-radius: var(--radius-md);
+    background: transparent; color: inherit;
+    font: inherit; font-size: 15px; letter-spacing: .14em;
+    cursor: pointer;
+    transition: background var(--dur-fast) ease, border-color var(--dur-fast) ease,
+                opacity var(--dur-fast) ease, transform var(--dur-fast) ease;
+  }
+  button:hover:not(:disabled) { background: rgba(var(--ink), .05); border-color: var(--line-strong); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: .35; cursor: default; }
+  #send { background: rgba(var(--ink), .07); }
+  #stop { padding: 9px 13px; letter-spacing: .1em; color: var(--dim); }
+
+  /* ── 右：状态区（她的"在场"）────────────────────
+     ★ 不是调试面板：值比标签大、标签更淡，眼睛先读到「暖 / 暧昧 / 平」，
+        再读到这几个字叫什么。 */
+  .panel {
+    width: 272px; flex: none;
+    border-left: 1px solid var(--line);
+    padding: 26px 22px 22px;
+    display: flex; flex-direction: column; gap: 16px;
+    background: var(--panel-bg);
+    overflow: hidden;
+    transition: background var(--dur-slow) ease, border-color var(--dur-slow) ease,
+                width var(--dur-base) var(--ease), padding var(--dur-base) var(--ease),
+                transform var(--dur-base) var(--ease), opacity var(--dur-base) ease;
+  }
+  /* 宽屏收起：宽度归零、内边距归零，内容由 overflow:hidden 裁掉。
+     ★ 窄屏的收起是另一种行为（浮层平移），规则在文末的媒体查询里覆盖。 */
+  body:not(.panel-open) .panel {
+    width: 0; padding-left: 0; padding-right: 0;
+    border-left-width: 0; opacity: 0;
+  }
+  .who-block { display: flex; flex-direction: column; gap: 4px; }
+  .who-row { display: flex; align-items: center; justify-content: space-between; }
+  /* 昼夜开关：字是"点了会变成什么" */
+  .theme-btn {
+    padding: 3px 12px; font-size: var(--fs-meta); letter-spacing: .1em;
+    border-radius: var(--radius-sm); opacity: .75;
+  }
+  .theme-btn:hover { opacity: 1; }
+  .who-tools { display: flex; align-items: center; gap: 6px; }
+  /* 联网开关：字是**当前状态**（≠ 昼夜那种"点了会变成什么"）——
+     开关类的按钮，读出来必须是"现在是开还是关"，否则你不知道她此刻能不能查。
+     ★ 关着时换字（网 → 断）而不是打斜线：11px 的汉字上压一道 45° 虚线，
+       字就糊了（截过三种，都看不清）。一个词比一根线说得清楚。 */
+  .web-btn[data-on="0"],
+  .voice-btn[data-on="0"] { opacity: .45; }
+  .web-btn[data-on="0"]:hover,
+  .voice-btn[data-on="0"]:hover { opacity: .8; }
+  .who { font-size: var(--fs-lead); letter-spacing: .2em; }
+  /* 钟表：她和你活在同一个时刻（对上 life.md 的"时间同步"） */
+  .sub {
+    font-size: var(--fs-meta); letter-spacing: .08em; color: var(--faint);
+    transition: color var(--dur-slow) ease;
+  }
+  .rule { height: 1px; background: var(--hairline); transition: background var(--dur-slow) ease; }
+
+  /* ── 她的样子：状态驱动的小窗（遇到当时状态就换一张）──────
+     图是**白底的整幅插画**（不是抠好的立绘）→ 这里就老老实实做成一只**白框画片**：
+     框内铺白、图缩进去，看不出边。★ 别试图把白底抠掉 —— 她穿的就是白裙子，
+     白色键控会把裙子一起吃掉（量过，见 SHORT_TERM）。
+     ★ 拉伸的余量靠它吃（flex:1）：窗口高矮都不用改别处。
+     ★ 暗色主题要压暗 —— 不然夜里是一块发光的白方块，比窗外那几盏灯还亮。 */
+  .portrait {
+    position: relative;              /* 下面三层是绝对定位，得有参照 */
+    flex: 1 1 auto; min-height: 96px; max-height: 320px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(var(--ink), .07);
+    transition: border-color .6s ease, filter .6s ease;
+  }
+  /* ── 立绘微动（2026-10-26）：三层各管一件事，**别合并** ──────
+       .pf-sway   视差：跟着鼠标反向漂 ±5px（JS 写 --px / --py）
+       .pf-breath 呼吸：6.4s 一个来回，从脚底往上抬 1.6px
+       img        转场：新旧叠着，新图淡入 .34s —— 不再是硬切
+     ★ 呼吸幅度刻意小到"说不出哪里在动"。大了就是呼吸机，不是她。 */
+  .pf-sway, .pf-breath { position: absolute; inset: 0; }
+  .pf-sway {
+    transform: translate3d(var(--px, 0px), var(--py, 0px), 0);
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+    will-change: transform;
+  }
+  .pf-breath {
+    transform-origin: 50% 100%;      /* 从脚底起 —— 头顶才动，肩膀不动 */
+    animation: pfBreath 6.4s ease-in-out infinite;
+  }
+  @keyframes pfBreath {
+    0%, 100% { transform: translateY(0) scale(1); }
+    50%      { transform: translateY(1.6px) scale(1.004); }
+  }
+  .portrait img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%; object-fit: contain; display: block;
+  }
+  #portraitPrev { z-index: 0; }      /* 旧图留在下层配淡入 */
+  #portraitImg { z-index: 1; }
+  .portrait img.enter { animation: pfIn .34s ease both; }
+  @keyframes pfIn { from { opacity: 0; } }
+  :root[data-theme="dark"] .portrait { filter: brightness(.72) saturate(.86); }
+
+  /* ── 图鉴页（`?portraits=1`）──────────────────────
+     ★ 存在的理由：**加了新图，你得能自己核对** —— 25 张全铺开，每张写清
+       中文名 / slug / 什么时候会出现，点一下就钉住。
+       ★ 虚线框 = 目前**没有任何规则**用到它（"怎么老是那两张"的答案就在这儿）。
+     ★ 纯前端：后端没起来也打得开。 */
+  #pfBoard {
+    position: fixed; inset: 0; z-index: 9;
+    background: var(--paper);   /* 实底 —— 半透明会让背后的面板透出来，像故障 */
+    padding: 24px 30px 40px; overflow-y: auto;
+  }
+  #pfBoard[hidden] { display: none; }
+  .pf-head {
+    display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+    margin-bottom: 18px; font-size: 15px;
+  }
+  .pf-head > span { font-size: 12.5px; color: var(--dim); }
+  .pf-grid {
+    display: grid; gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+  .pf-tile {
+    display: flex; flex-direction: column; gap: 5px;
+    padding: 8px; text-align: left; font: inherit; cursor: pointer;
+    background: #fff; color: rgb(var(--ink));
+    border: 1px solid var(--hairline); border-radius: 10px;
+    transition: box-shadow .2s ease, border-color .2s ease;
+  }
+  .pf-tile img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; display: block; }
+  .pf-tile:hover { box-shadow: 0 3px 12px rgba(var(--ink), .13); }
+  .pf-tile.unused { opacity: .45; border-style: dashed; }
+  .pf-tile.active { border-color: rgba(var(--ink), .45); }
+  .pf-tile.pinned { border: 2px solid rgba(var(--ink), .7); padding: 7px; }
+  .pf-cn { font-size: 13px; }
+  .pf-why { font-size: 11px; color: var(--dim); }
+  .pf-slug { font-size: 10.5px; color: var(--faint); font-family: ui-monospace, Consolas, monospace; }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  /* 一组一组分开 —— 右栏原来只有间距，几行信息糊成一片 */
+  .field + .field {
+    border-top: 1px solid var(--hairline);
+    padding-top: 14px;
+    transition: border-color var(--dur-slow) ease;
+  }
+  .label {
+    font-size: var(--fs-caption); letter-spacing: .14em;
+    color: var(--dim); transition: color var(--dur-slow) ease;
+  }
+  .value { font-size: 15px; line-height: 1.6; }
+  .muted { font-size: var(--fs-note); color: var(--dim); transition: color var(--dur-slow) ease; }
+  .mood-bar {
+    position: relative;
+    height: 5px; border-radius: 3px;
+    /* ★ 渐变**固定**，只过渡 opacity —— 渐变之间不可插值，换 background 会硬切 */
+    background: linear-gradient(90deg, rgba(var(--ink), 1) 0%, rgba(var(--ink), .28) 100%);
+    opacity: .45;
+    transition: opacity .9s ease;
+  }
+  /* 基线刻度（50 的位置）—— 让"浓淡"有个参照，不然只是一根渐变条 */
+  .mood-bar::after {
+    content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px;
+    width: 1px; background: var(--paper); opacity: .75;
+  }
+  .scale {
+    display: flex; justify-content: space-between;
+    font-size: 11px; letter-spacing: .12em; color: var(--dim); transition: color .6s ease;
+  }
+  /* 停顿：画面真的停住 —— 一个小墨点慢慢呼吸 */
+  .pause-dot { opacity: 0; transition: opacity .25s ease; }
+  .pause-dot::after {
+    content: "·"; display: inline-block; margin-left: .4em;
+    font-size: 1.5em; line-height: 0;
+    animation: breathe 1.5s ease-in-out infinite;
+  }
+  body.pausing .pause-dot { opacity: 1; }
+  body.pausing .mood-bar { opacity: .25; }
+  @keyframes breathe { 0%, 100% { opacity: .15; } 50% { opacity: .8; } }
+
+  .panel .spacer { flex: 1; }
+  .panel .note {
+    margin-top: auto;               /* 窗口再高，落款也在底边 */
+    font-size: var(--fs-caption); line-height: 1.9; color: var(--faint);
+    border-top: 1px dashed var(--line); padding-top: 13px;
+    transition: color var(--dur-slow) ease, border-color var(--dur-slow) ease;
+  }
+
+  /* ── 窄窗口：右栏变成浮层，默认收起 ──────────────
+     ★ 以前 272px 是写死的，窗口一窄就压聊天区；
+       现在窄屏下它浮在聊天上面，点顶栏那个「她」按钮才出来。 */
+  @media (max-width: 900px) {
+    .panel {
+      position: absolute; top: 0; right: 0; bottom: 0; z-index: 6;
+      width: min(304px, 84vw); padding: 26px 22px 22px;
+      border-left: 1px solid var(--line);
+      /* ★ 浮层必须**不透明**：半透明的纸会让背后的聊天气泡透出来，
+         像面板里也在说话（和 #pfBoard 那条同理）。 */
+      background: var(--paper);
+      box-shadow: -24px 0 48px -30px rgba(var(--ink), .5);
+      transform: translateX(104%); opacity: 0; pointer-events: none;
+    }
+    body.panel-open .panel { transform: none; opacity: 1; pointer-events: auto; }
+    /* 覆盖宽屏那条"收起就归零" —— 窄屏的收起是平移，不是压扁 */
+    body:not(.panel-open) .panel {
+      width: min(304px, 84vw); padding: 26px 22px 22px;
+      border-left-color: var(--line);
+    }
+  }
+
+  @media (max-width: 640px) {
+    :root { --rail-pad: 16px; }
+    .chat-head { padding: 12px var(--rail-pad) 4px; }
+    .chat-now { display: none; }        /* 太窄时先让位给名字和连接状态 */
+    .log { padding: 8px var(--rail-pad) 4px; }
+    .composer { padding: 8px var(--rail-pad) 14px; }
+    .composer-hint { display: none; }
+    .bubble { max-width: 82%; }
+    /* 窄屏不做羽化：14% 的过渡带正好压在文字上，反而更花。整块纸更稳。 */
+    .chat::before {
+      background: rgba(var(--paper-rgb), .34);
+      -webkit-mask-image: none; mask-image: none;
+    }
+    :root[data-theme="dark"] .chat::before {
+      background: rgba(var(--paper-rgb), .40);
+    }
+  }
+
+  /* 键盘操作也要看得见焦点 —— 只在键盘导航时出现，不干扰鼠标 */
+  :focus-visible { outline: 2px solid rgba(var(--ink), .4); outline-offset: 2px; }
+
+  /* 系统开了"减少动态效果"就全停 —— 这是常开窗口，尊重这个设置 */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
+  /* 桌面客户端：左侧人物与设置，右侧独立阅读区域。 */
+  :root {
+    --paper:#fbfaf7; --paper-rgb:251,250,247; --ink:38,51,62;
+    --line:#d6dfe1; --dim:#526771; --faint:#617681;
+    --panel-bg:#edf3f4; --field-bg:#fff; --bubble-me:#dcecf5;
+    --hairline:#d9e2e3; --accent:#355e78;
+  }
+  :root[data-theme="dark"] {
+    --paper:#1d252b; --paper-rgb:29,37,43; --ink:228,236,238;
+    --line:#43535b; --dim:#bbcbd1; --faint:#a7bac4;
+    --panel-bg:#243239; --field-bg:#28343b; --bubble-me:#334e60;
+    --hairline:#39494f; --accent:#add4e9;
+  }
+  body {font-family:"Microsoft YaHei UI","Microsoft YaHei",sans-serif;}
+  .app {flex-direction:row-reverse;}
+  .chat {background:var(--paper);}
+  .chat::before,.vig,.veil,.wash {display:none;}
+  .chat-head {max-width:none;min-height:78px;padding:16px var(--rail-pad);border-bottom:1px solid var(--hairline);}
+  .chat-name {font-size:18px;letter-spacing:.04em;font-weight:600;}
+  .chat-head-main {align-items:flex-start;flex-direction:column;gap:0;line-height:1.55;}
+  .conn {border:1px solid var(--line);padding:2px 10px;} .conn:disabled {opacity:1;color:var(--dim);}
+  .conn[data-state="ok"] .conn-dot {background:#478268;}
+  .icon-btn {width:34px;height:34px;border-radius:10px;}
+  .log {padding-top:24px;}
+  .msg.her .bubble {background:var(--field-bg);border:1px solid var(--line);background-image:none;}
+  .bubble {font-size:15px;line-height:1.8;}
+  .intro-avatar {width:84px;height:84px;object-fit:cover;object-position:50% 12%;border-radius:50%;border:4px solid var(--field-bg);box-shadow:0 3px 18px #47617920;}
+  .intro-name,.who {font-family:"SimSun",serif;}
+  .composer-field {min-height:70px;padding:12px 14px;align-items:center;border-radius:16px;box-shadow:0 5px 18px #22344509;}
+  #send,#stop {padding:0 15px;width:auto;height:34px;letter-spacing:.04em;border-radius:9px;}
+  #send {background:var(--accent);color:var(--paper);}
+  .panel {width:30%;max-width:370px;gap:12px;padding:22px;overflow-y:auto;border:0;border-right:1px solid var(--line);background:var(--panel-bg);}
+  .who {font-size:32px;line-height:1.3;letter-spacing:.1em;}
+  .who-block {gap:3px;}
+  .panel .rule {display:none;}
+  .portrait {min-height:125px;max-height:none;border-radius:70px 70px 16px 16px;background:#e7eef2;isolation:isolate;}
+  .portrait::before {content:"";position:absolute;inset:0;background:linear-gradient(0deg,transparent,#fff9),url("/static/backdrop/day.webp") center/cover;opacity:.7;}
+  :root[data-theme="dark"] .portrait::before {background-image:linear-gradient(0deg,transparent,#dbe4ed70),url("/static/backdrop/night.webp");}
+  :root[data-theme="dark"] .portrait {filter:none;background:#d3dcdf;}
+  :root[data-theme="dark"] .portrait::before {opacity:.35;}
+  .pf-sway {mix-blend-mode:normal;}
+  .field + .field {display:flex;flex-direction:row;justify-content:space-between;align-items:baseline;padding-top:8px;gap:12px;}
+  .label {letter-spacing:.08em;}
+  .value {font-size:13px;text-align:right;}
+  .who-tools {justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;}
+  .who-tools .theme-btn {font:inherit;font-size:12px;width:auto;height:32px;padding:3px 8px;border:1px solid var(--line);background:var(--field-bg);color:var(--dim);border-radius:8px;opacity:1;}
+  #voiceToggle::before {content:"语音 · ";}
+  @media(max-width:900px) {
+    .panel {left:0;right:auto;width:min(304px,84vw);transform:translateX(-104%);}
+    body:not(.panel-open) .panel {transform:translateX(-104%);}
+    body.panel-open .chat-head #panelToggle {position:relative;left:min(302px,83vw);z-index:7;background:var(--field-bg);}
+  }
+  @media(max-height:620px) {.panel {padding-top:12px;padding-bottom:12px;gap:7px;}}
+</style>
+</head>
+<body class="booting" data-band="平">
+
+<script>
+  // ★ 放在最前面：首帧就把主题定下来，免得先闪一下白。
+  //   默认跟系统；服务端存过的选择稍后由 startSession 覆盖。
+  //   这一小段也负责"首帧别播过渡动画"（见 CSS 里的 .booting）。
+  document.documentElement.dataset.theme =
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+</script>
+
+<!-- 窗外 —— 从她屋里往外看。**两张画叠着**，主题决定看哪一张
+     （`day` 永远在下、`night` 在上，只动 night 的 opacity；CSS 里按 data-theme 切）。
+     原图是豆包画的水彩，见 gen_backdrop.py；换景改那脚本里的 PICK 再跑一次。 -->
+<div class="window" aria-hidden="true">
+  <div class="back day"></div>
+  <div class="back night" id="backNight"></div>
+  <canvas class="rain-canvas" id="rainCanvas"></canvas>
+</div>
+<!-- 宣纸 —— 把窗外漫射成朦胧的一片亮。界面在纸的这一侧 -->
+<div class="veil" aria-hidden="true"></div>
+<div class="wash" id="wash"></div>
+<div class="vig" aria-hidden="true"></div>
+
+<div class="app">
+  <section class="chat">
+    <!-- 顶栏：她在聊天区里的"存在感"。窄窗口收起右栏后，这里就是唯一的身份。 -->
+    <header class="chat-head">
+      <button id="panelToggle" class="icon-btn" type="button"
+              aria-label="她的状态" aria-pressed="true" title="收起 / 展开她的状态">
+        <span class="icon-mark" aria-hidden="true">☰</span>
+      </button>
+      <div class="chat-head-main">
+        <span class="chat-name">与白星聊天</span>
+        <span class="chat-now" id="headStatus">此刻在窗边</span>
+      </div>
+      <button id="conn" class="conn" type="button" data-state="ok"
+              title="连接正常" aria-label="连接状态">
+        <span class="conn-dot"></span><span id="connText">在</span>
+      </button>
+    </header>
+
+    <div class="log" id="scroller">
+      <div class="thread" id="log">
+        <!-- 空状态：还没有历史时，别给她看一块空白 -->
+        <div class="intro" id="intro" hidden>
+          <img class="intro-avatar" src="/static/portraits/calm.webp" alt="">
+          <div class="intro-name">白星</div>
+          <div class="intro-line" id="introLine">她在窗边，等你开口。</div>
+        </div>
+      </div>
+    </div>
+    <!-- 你在往上翻旧消息时她还在说：不拽你回底部，给个入口 -->
+    <button id="jump" class="jump" type="button" hidden>↓ 新的话</button>
+    <div class="composer">
+      <div class="composer-field">
+        <textarea id="input" rows="1" aria-label="消息" placeholder="和白星说点什么……"></textarea>
+        <div class="composer-actions">
+          <span class="composer-hint">Enter 说 · Shift+Enter 换行</span>
+          <button id="stop" type="button" hidden>停止</button>
+          <button id="send" type="button">发送</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel" id="panel">
+    <header class="who-block">
+      <div class="who-row">
+        <div class="who">白星</div>
+
+      </div>
+      <div class="sub" id="clock">—</div>
+    </header>
+
+    <div class="rule"></div>
+
+    <!-- 她的样子：状态驱动的小窗。图在 static/portraits/*.webp（34 张，白底整幅插画）
+         —— 中文名 → slug 的对照、以及"哪张什么时候出现"，见 js/portrait.js 里的
+            PORTRAITS / PORTRAIT_RULES 两张表；开 `?portraits=1` 有张图鉴页可以当面核对。
+         ★ 两层的理由：换图时旧图留在 #portraitPrev 下层，新图淡入 —— 不然是硬切。 -->
+    <div class="portrait" id="portrait" aria-hidden="true">
+      <div class="pf-sway" id="pfSway">
+        <div class="pf-breath">
+          <img id="portraitPrev" alt="">
+          <img id="portraitImg" src="/static/portraits/calm.webp" alt="">
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <div class="label">氛 围</div>
+      <div class="mood-bar" id="moodBar"></div>
+      <div class="scale"><span>沉</span><span>暖</span></div>
+    </div>
+
+    <div class="field">
+      <div class="label">关 系</div>
+      <div class="value" id="relation">暧昧</div>
+    </div>
+
+    <div class="field">
+      <div class="label">她 此 刻</div>
+      <div class="value"><span id="statusLine">心情：平</span><span class="pause-dot"></span></div>
+    </div>
+
+    <div class="field">
+      <div class="label">上 次 说 话</div>
+      <div class="value muted" id="lastSeen">—</div>
+    </div>
+
+            <div class="who-tools">
+          <!-- 说话开关：关掉 = 前端不再来要音频（后端整条 TTS 链路都不碰，零成本）。
+               ★ 和联网开关同一套约定：字写**当前状态**（声 / 静），存后端 state 表。 -->
+          <button id="voiceToggle" class="theme-btn voice-btn" data-on="1"
+                  aria-pressed="true" title="她会说话（点一下静音）">声</button>
+          <!-- 联网开关：关掉 = 不挂搜索工具 + prompt 里也没有「你可以查东西」那段。
+               ★ 存后端 state 表，和昼夜同一套；下一句话就生效。 -->
+          <button id="webToggle" class="theme-btn web-btn" data-on="1"
+                  aria-pressed="true" title="可以联网查东西（点一下关掉）">联网开</button>
+          <button id="themeToggle" class="theme-btn" title="切到夜里">深色</button>
+        </div>
+  </aside>
+</div>
+
+<!-- 图鉴页：只在 `?portraits=1` 时显示（见 JS 里的 initPortraitBoard）。
+     纯前端，后端没起来也打得开 —— 加完新图随手开一眼就知道挂上没挂上。 -->
+<div id="pfBoard" hidden>
+  <div class="pf-head">
+    <b>她的图</b>
+    <span>点一张钉住，再点取消 · <b>虚线框 = 还没挂规则</b> · Esc 关闭</span>
+  </div>
+  <div class="pf-grid" id="pfGrid"></div>
+</div>
+
+<!-- ★ 这里是"壳"：聊天、主题、雨、钟表、会话。四块独立的活拆到了 /static/js/ ——
+     她出声(tts.js)、她的样子(portrait.js)、SSE 解析(sse.js)、两个小工具(dom.js)。
+     仍然**零构建**：原生 ES module，浏览器直接加载，改完刷新就见效。
+     ⚠️ 模块是**延迟执行**的（DOM 解析完才跑），所以下面这些代码能放心取元素。 -->
+<script type="module">
+import { $, clamp01 } from "/static/js/dom.js";
+import { setVoice, ttsFeed, ttsFlush, ttsPause, ttsReset } from "/static/js/tts.js";
+import {
+  refreshPortrait, setPortraitEvent, patchPortraitEvent, greetBriefly,
+  initPortraitMotion, initPortraitBoard, initPortraitPreview, preloadPortraits,
+} from "/static/js/portrait.js";
+import { readSSE } from "/static/js/sse.js";
+
+/* ── 昼夜 ────────────────────────────────────────
+   默认跟系统；你手动点过之后，选择存在**后端**（memory.db 的 state 表）——
+   和心情一样走同一张表，重启、换 CLI 聊都一样记得。
+   （不用 localStorage：pywebview 的窗口每次可能是新的数据目录，未必留得住。） */
+function setTheme(mode, persist) {
+  document.documentElement.dataset.theme = mode;
+  refreshRainInk();   // 墨色变了，正在下的雨也得跟着换色
+  const btn = $("themeToggle");
+  btn.textContent = mode === "dark" ? "浅色" : "深色";        // 字是"点了会变成什么"
+  btn.title = mode === "dark" ? "切到白天" : "切到夜里";
+  if (persist) {
+    fetch("/api/theme", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ theme: mode }),
+    }).catch(() => {});
+  }
+}
+
+/* ── 联网开关 ────────────────────────────────────
+   ★ 这按钮的字是**当前状态**（和昼夜相反，那个写的是"点了会变成什么"）。
+     开关必须一眼读出"她此刻能不能查" —— 关着时还写"开"就是在骗人。
+   ★ 后端每轮读一次 state 表，所以**下一句话就生效**，不用重开会话。
+   ★ 关掉不只是省那几厘钱：她也不会有「我查一下」然后没下文这种假动作
+     （prompt 里那段整块撤掉，见 prompt.py 的 _TOOL_BLOCK）。 */
+function setWeb(on, persist) {
+  const btn = $("webToggle");
+  btn.dataset.on = on ? "1" : "0";
+  btn.textContent = on ? "联网开" : "联网关";
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.title = on ? "可以联网查东西（点一下关掉）" : "已关：她不会联网（点一下打开）";
+  if (persist) {
+    fetch("/api/web", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enabled: on }),
+    }).catch(() => {});
+  }
+}
+
+
+/* 首帧的活干完了（系统主题 → 服务端主题），把"禁动画"摘掉 —— 之后该有的过渡照常 */
+function endBoot() {
+  requestAnimationFrame(() => document.body.classList.remove("booting"));
+}
+
+/* ── 氛围条：暖 = 墨浓 ─────────────────────────────
+   ★ 只改 opacity（可插值、能平滑补间）。渐变本身固定不动 ——
+     直接换 background 里的渐变是**不可插值**的，浏览器会硬切。 */
+function applyMood(value, band) {
+  const t = clamp01(value / 100);
+  $("moodBar").style.opacity = (0.10 + 0.70 * t).toFixed(3);  // 35→.35  50→.45  65→.56
+  // 墨气压淡一点 —— 窗外有天光了，这一层别再把画面糊住
+  $("wash").style.opacity    = (0.02 + 0.16 * t).toFixed(3);
+  if (band) document.body.dataset.band = band;
+  refreshPortrait();
+}
+function renderStatus(text, band) {
+  if (text) {
+    $("statusLine").textContent = text;
+    $("headStatus").textContent = text;   // 顶栏也跟一份 —— 窄窗收起右栏时还看得见
+  }
+  if (band) document.body.dataset.band = band;
+  refreshPortrait();
+}
+
+/* 连接状态：一个点 + 一个字。断了才可点（重连）。 */
+function setConn(state, text) {
+  const el = $("conn");
+  el.dataset.state = state;
+  el.disabled = state !== "off";
+  $("connText").textContent = text;
+  const tip = state === "off" ? "连接断了，点一下重连" : "连接正常";
+  el.title = tip;
+  el.setAttribute("aria-label", tip);
+}
+
+/* ── 右栏：宽屏可收起，窄屏变浮层且默认收起 ───────── */
+const _narrow = window.matchMedia("(max-width: 900px)");
+let _panelTouched = false;              // 你手动点过之后，窗口尺寸变化就不再替你决定
+function setPanelOpen(open) {
+  document.body.classList.toggle("panel-open", open);
+  $("panel").inert = !open;
+  $("panelToggle").setAttribute("aria-pressed", String(open));
+}
+function applyPanelDefault() {
+  if (!_panelTouched) setPanelOpen(!_narrow.matches);
+}
+$("panelToggle").addEventListener("click", () => {
+  _panelTouched = true;
+  setPanelOpen(!document.body.classList.contains("panel-open"));
+  keepBottomSoon(340);   // 宽度变了，折行也会变 —— 贴底的话要重新贴住
+});
+if (_narrow.addEventListener) _narrow.addEventListener("change", applyPanelDefault);
+applyPanelDefault();
+/* 窄屏浮层：Esc 关掉（和 ?portraits=1 图鉴页同一种直觉） */
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && _narrow.matches && document.body.classList.contains("panel-open")) {
+    _panelTouched = true;
+    setPanelOpen(false);
+    keepBottomSoon(340);
+  }
+});
+
+/* ── 窗外：白天 / 夜晚两张画，主题决定看哪一张 ────
+   ★ 只调 `.back.night` 的 opacity（可插值、能平滑补间）——
+     直接换 background-image 是**不可插值**的，浏览器会硬切（氛围条踩过）。
+   真实时间仍然管钟表、雨和立绘；窗景不再按时间渐变 —— 否则白天切到夜主题时，
+   浅色的白天画会顶着浅色文字（截图量到过）。 */
+/* 同理：`?weather=none|rain|clear|overcast` 直接指定窗外天气（也是给我截图用的）。
+   不传就用后端给的真实天气。 */
+const _WEATHER = new URLSearchParams(location.search).get("weather");
+
+/* ── 雨：**画**出来的，不是平铺出来的 ───────────────
+   CSS 的平铺渐变只能让每条丝一模一样、间距均匀 —— 那是壁纸，不是雨（试过了，一眼假）。
+   真雨每条的长短、粗细、快慢、明暗都不同。所以走 canvas：
+   一堆雨点各自下落，按三层景深分档（近的粗快亮、远的细慢暗），每帧重画。 */
+const RAIN_BANDS = [
+  { alpha: 0.14, width: 0.9 },   // 远
+  { alpha: 0.28, width: 1.3 },   // 中
+  { alpha: 0.48, width: 1.9 },   // 近
+];
+const RAIN_LEAN = 0.22;          // 斜度：每下落 1px 往左偏 0.22px
+let _rainDrops = [];
+let _rainRAF = 0;
+let _rainLast = 0;
+let _rainInk = "26, 23, 20";
+
+/* spread=true：直接铺在屏幕上（**首帧就得有雨** —— 否则刚打开时窗外是空的，
+   要等几秒雨才落满）。回收重用 false：从屏幕上方落下。 */
+function _newDrop(w, h, spread) {
+  const r = Math.random();
+  const band = r < 0.34 ? 0 : r < 0.76 ? 1 : 2;
+  const len = [11, 20, 32][band] * (0.65 + Math.random() * 0.7);
+  return {
+    x: Math.random() * (w + 300) - 150,
+    y: spread ? Math.random() * (h + 100) - 60 : -len - Math.random() * 60,
+    len,
+    speed: [520, 880, 1320][band] * (0.85 + Math.random() * 0.3),
+    band,
+  };
+}
+
+function resizeRain() {
+  const c = $("rainCanvas");
+  if (!c) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  c.width = Math.round(window.innerWidth * dpr);
+  c.height = Math.round(window.innerHeight * dpr);
+  c.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0);
+  // 密度跟面积走 —— 换个窗口大小不用改魔数
+  const n = Math.round((window.innerWidth * window.innerHeight) / 1900);
+  _rainDrops = Array.from({ length: n }, () => _newDrop(window.innerWidth, window.innerHeight, true));
+}
+
+/* --ink 的色值随主题变，缓存的这份要跟着刷（否则切了夜，雨还是墨色的） */
+function refreshRainInk() {
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+  if (v) _rainInk = v;
+}
+
+function rainTick(ts) {
+  const ctx = $("rainCanvas").getContext("2d");
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dt = _rainLast ? Math.min(0.05, (ts - _rainLast) / 1000) : 0.016;
+  _rainLast = ts;
+
+  ctx.clearRect(0, 0, w, h);
+  // 每档一个扁数组：[x1,y1,x2,y2, x1,y1,x2,y2, …] —— 同档一次 stroke，省调用
+  const paths = [[], [], []];
+  for (const d of _rainDrops) {
+    d.y += d.speed * dt;
+    d.x -= d.speed * dt * RAIN_LEAN;
+    if (d.y - d.len > h || d.x < -160) { Object.assign(d, _newDrop(w, h, false)); continue; }
+    paths[d.band].push(d.x, d.y, d.x - d.len * RAIN_LEAN, d.y - d.len);
+  }
+  ctx.lineCap = "round";
+  for (let i = 0; i < 3; i++) {
+    const p = paths[i];
+    if (!p.length) continue;
+    ctx.strokeStyle = `rgba(${_rainInk}, ${RAIN_BANDS[i].alpha})`;
+    ctx.lineWidth = RAIN_BANDS[i].width;
+    ctx.beginPath();
+    for (let j = 0; j < p.length; j += 4) {
+      ctx.moveTo(p[j], p[j + 1]);
+      ctx.lineTo(p[j + 2], p[j + 3]);
+    }
+    ctx.stroke();
+  }
+  _rainRAF = requestAnimationFrame(rainTick);
+}
+
+/* 天气一变就同步开关。★ 关的时候必须停掉 RAF —— 这窗口是常开的，不能空转 */
+function syncRain() {
+  try { _syncRain(); } catch (err) { console.warn("雨初始化失败：", err); }
+}
+function _syncRain() {
+  if (!$("rainCanvas")) return;
+  const want = document.body.dataset.weather === "rain"
+    && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (want && !_rainRAF) {
+    _rainLast = 0;
+    refreshRainInk();
+    _rainRAF = 1;                       // 先占位（防重入），下面同步画首帧
+    rainTick(performance.now());        // 首帧立刻出雨，不等 RAF
+  } else if (!want && _rainRAF) {
+    cancelAnimationFrame(_rainRAF);
+    _rainRAF = 0;
+    const c = $("rainCanvas");
+    c.getContext("2d").clearRect(0, 0, c.width, c.height);
+  }
+}
+/* 窗口切到后台就别画了（省电，也别让常开窗口空烧 GPU） */
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && _rainRAF) { cancelAnimationFrame(_rainRAF); _rainRAF = 0; }
+  else if (!document.hidden) syncRain();
+});
+window.addEventListener("resize", resizeRain);
+
+
+/* ── 钟表：她活在同一个时刻 ────────────────────── */
+function tickClock() {
+  const d = new Date();
+  const wd = "日一二三四五六"[d.getDay()];
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  $("clock").textContent = `${d.getMonth() + 1}月${d.getDate()}日 周${wd} · ${hh}:${mm}`;
+  refreshPortrait();   // 跨过"深夜"那条线时要自己换图
+}
+
+/* ── 日期分隔 ────────────────────────────────────
+   聊几天之后，消息列要能看出"天"的边界。只按**天**分组，不逐条打时间戳
+   （逐条太吵，会把她的话淹掉）。 */
+let _lastDay = null;
+function parseTime(iso) {
+  // 库里存的是本地时间、不带时区（"2026-10-12T11:56:31"）。
+  // 按 ES 规范，这种串**按本地时间**解析 —— 正是我们要的。解析失败就退回此刻。
+  const d = iso ? new Date(iso) : new Date();
+  return isNaN(d.getTime()) ? new Date() : d;
+}
+function dayKey(d) { return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
+function dayLabel(d) {
+  if (dayKey(d) === dayKey(new Date())) return "今天";
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (dayKey(d) === dayKey(y)) return "昨天";
+  return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+}
+function ensureDay(iso) {
+  const d = parseTime(iso);
+  if (dayKey(d) === _lastDay) return;
+  _lastDay = dayKey(d);
+  const el = document.createElement("div");
+  el.className = "daymark";
+  el.textContent = dayLabel(d);
+  $("log").appendChild(el);
+}
+
+/* ── 停顿：真的停下来 ────────────────────────────
+   「（停）」/「（停久）」不在正文里出现 —— 后端把它摘出来变成 pause 事件，
+   时长也由后端给。前端只负责等。 */
+function doPause(seconds) {
+  document.body.classList.add("pausing");
+  refreshPortrait();            // 停下来的时候她想说又没说 → 「嘘，安静点」
+  return new Promise((resolve) => {
+    setTimeout(() => {
+      document.body.classList.remove("pausing");
+      refreshPortrait();
+      resolve();
+    }, Math.max(0, seconds) * 1000);
+  });
+}
+
+
+/* ── 渲染 ──────────────────────────────────────── */
+/* 复制：先走剪贴板 API；无权限 / 非安全上下文时退回 execCommand。
+   ★ 失败要明确返回 —— 否则按钮照样显示"复"，你以为复制了。 */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0;";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/* 历史消息不播进入动画（一打开全屏都在动很吵），只有新说的话才浮上来 */
+function addMessage(who, opts = {}) {
+  ensureDay(opts.iso);
+  const msg = document.createElement("div");
+  msg.className = "msg " + who + (opts.animate ? " enter" : "");
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+
+  // 尾巴：时间 + 复制。★ 平常藏着，hover / 键盘聚焦才露面 ——
+  // 一列消息每行都挂个按钮，会把"信"变成"聊天记录"。
+  const tools = document.createElement("div");
+  tools.className = "msg-tools";
+  const t = parseTime(opts.iso);
+  const time = document.createElement("time");
+  time.className = "msg-time";
+  time.dateTime = t.toISOString();
+  time.textContent =
+    String(t.getHours()).padStart(2, "0") + ":" + String(t.getMinutes()).padStart(2, "0");
+  const copy = document.createElement("button");
+  copy.type = "button";
+  copy.className = "msg-copy";
+  copy.textContent = "复";
+  copy.title = "复制这段话";
+  copy.setAttribute("aria-label", "复制这段话");
+  copy.addEventListener("click", async () => {
+    const ok = await copyText(bubble.textContent);
+    copy.textContent = ok ? "已" : "×";
+    setTimeout(() => { copy.textContent = "复"; }, 1200);
+  });
+
+  tools.append(time, copy);
+  msg.append(bubble, tools);
+  $("log").appendChild(msg);
+  return { msg, bubble };
+}
+/* ★ 贴底才自动跟：你往上翻旧消息时，她继续说话也不把你拽回去。
+   不贴底时露出「↓ 新的话」，点一下回到底部。 */
+let _stickBottom = true;
+function nearBottom() {
+  const s = $("scroller");
+  return s.scrollHeight - s.scrollTop - s.clientHeight < 90;
+}
+function scrollDown(force = false) {
+  const s = $("scroller");
+  if (force) _stickBottom = true;
+  if (_stickBottom) {
+    s.scrollTop = s.scrollHeight;
+    $("jump").hidden = true;
+  } else {
+    $("jump").hidden = false;
+  }
+}
+$("scroller").addEventListener("scroll", () => {
+  _stickBottom = nearBottom();
+  if (_stickBottom) $("jump").hidden = true;
+});
+$("jump").addEventListener("click", () => scrollDown(true));
+
+/* 窗口从宽拖窄时，消息会重新折行变高 —— 原本贴底的话得重新贴住，
+   否则最后一条会被输入框压住（截图里量到过）。防抖，别每帧都算。 */
+let _resizeTimer = 0;
+function keepBottomSoon(delay = 120) {
+  clearTimeout(_resizeTimer);
+  _resizeTimer = setTimeout(() => { if (_stickBottom) scrollDown(true); }, delay);
+}
+window.addEventListener("resize", () => keepBottomSoon(120));
+
+/* 历史里有**两代遗留**，回显时一并收拾（新消息不用，后端已经处理干净了）：
+     ① v0.3 之前存的，还带着「（停）」字样 —— 而且**变体不少**
+        （实测见过「（停了一会儿）」「（停一下）」「（停很久）」……后端只认 4 种精确写法，
+          这些是规范定下来之前留下的），所以这里**放宽到「（停 + 任意短语）」**。
+     ② 标记摘掉了、**空行却留下了** —— `\n\n（停）\n\n` → `\n\n\n\n`（气泡被撑高的元凶）
+   只压 3 个以上连续换行，且压成**一个**换行 —— 和后端现在的行为对齐。
+   她自己写的 `\n\n`（段与段之间的那口气）只有两个换行，不会被碰。 */
+function tidyHistory(s) {
+  return s
+    .replace(/\s*[（(]停[^）)]{0,8}[）)]\s*/g, "\n")
+    .replace(/\n{3,}/g, "\n")
+    .replace(/^\s+|\s+$/g, "");
+}
+
+let _busy = false;
+function setBusy(busy) {
+  _busy = busy;
+  // ★ 她说话时**输入框照常可用** —— 你可以先把下一句打好，只有"发送"被拦住。
+  //   以前整个输入框置灰，像被锁住，是"工具"的做法，不是"对话"的做法。
+  $("input").disabled = false;
+  $("send").disabled = busy;
+  $("stop").hidden = !busy;
+  if (!busy) $("input").focus();
+}
+
+/* ── 开一场会话：冻结"上次说话" + 回显历史 ────────── */
+async function startSession() {
+  try {
+    const resp = await fetch("/api/session/start", { method: "POST" });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const s = await resp.json();
+    setConn("ok", "在");
+    applyMood(s.mood, s.band);
+    renderStatus(s.status, s.band);
+    setPortraitEvent(s.event || null);
+    greetBriefly(6000);                         // 刚打开这几秒：她跟你打招呼
+    setTimeout(refreshPortrait, 6200);
+    refreshPortrait();
+    if (s.relation) $("relation").textContent = s.relation;
+    if (s.theme) setTheme(s.theme, false);   // 服务端存过的选择优先
+    setWeb(s.web !== false, false);          // 联网开关（老库没这条记录 = 开）
+    setVoice(s.voice !== false, false);      // 说话开关（同样默认开）
+    // 绍兴的天气 → 窗外（下雨就真下）。和她嘴里说的是同一份来源，不会穿帮
+    document.body.dataset.weather = _WEATHER || (s.weather ? s.weather.kind : "");
+    syncRain();
+    // gap_text 返回的是整句「上次说话：38 分钟前」，而上面已经有 label 了 —— 剥掉前缀
+    $("lastSeen").textContent = s.last_seen ? s.last_seen.replace(/^上次说话：/, "") : "还记得你。";
+    // ★ 重连（点顶栏那个点）会把历史再拉一遍 —— 先清掉旧的，只留空状态块
+    for (const el of [...$("log").children]) {
+      if (el.id !== "intro") el.remove();
+    }
+    _lastDay = null;
+    const history = s.history || [];
+    for (const m of history) {
+      const { bubble } = addMessage(m.role === "user" ? "me" : "her", { iso: m.created_at });
+      bubble.textContent = m.role === "user" ? m.content : tidyHistory(m.content);
+    }
+    // 空状态：没有历史才露出来（她还没跟你说过话）
+    $("intro").hidden = history.length > 0;
+    scrollDown(true);   // 回显历史一定回到底部
+  } catch (e) {
+    setConn("off", "连不上");
+    renderStatus("连不上（run.py 起了吗？）");
+  } finally {
+    endBoot();   // 连不上也要摘 —— 否则过渡动画被永久禁掉
+  }
+}
+
+/* ── 说话 ──────────────────────────────────────── */
+let _activeCtl = null;        // 当前这一轮的 AbortController —— 停止按钮要用
+let _stopRequested = false;   // 是你按了"停"，不是网断了
+
+async function send() {
+  if (_busy) return;
+  const text = $("input").value.trim();
+  if (!text) return;
+  $("input").value = "";
+  $("input").style.height = "auto";
+  $("intro").hidden = true;   // 第一句话一出口，空状态就退场
+  addMessage("me", { animate: true }).bubble.textContent = text;
+
+  const her = addMessage("her", { animate: true });
+  her.msg.classList.add("streaming");
+  document.body.classList.add("turn-active");   // 她正在组织语言 → 换「认真思考」
+  refreshPortrait();
+  ttsReset();                                   // 上一轮的音频（还在播的）作废
+  setBusy(true);
+  scrollDown(true);   // 你刚发的话，一定要让你看见
+
+  // ★ 兜底看门狗：后端自己有「空闲超时」（config.STREAM_IDLE_TIMEOUT），
+  //    但万一**后端整个不在了**（进程被杀 / 网线掉），客户端一个帧都收不到 ——
+  //    有它界面才不会永远转圈。
+  const ctl = new AbortController();
+  _activeCtl = ctl;
+  _stopRequested = false;
+  let muted = false;          // 看门狗已经喊过话了，catch 里就别再喊一遍
+  let watchdog = 0;
+  const armWatchdog = () => {
+    clearTimeout(watchdog);
+    watchdog = setTimeout(() => {
+      muted = true;
+      her.bubble.textContent += "\n（……那边一直没动静。）";
+      setConn("off", "断了");
+      ctl.abort();
+    }, 25000);
+  };
+
+  try {
+    const resp = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text }),
+      signal: ctl.signal,
+    });
+    armWatchdog();               // 从"响应已建立"起算沉默
+    for await (const { name, data } of readSSE(resp)) {
+      armWatchdog();             // 每来一帧就重置
+      switch (name) {
+        // ★ event 要在 applyMood 之前落 —— 它俩都会触发换图
+        case "start":  setPortraitEvent(data.event || null); applyMood(data.mood, data.band); renderStatus(data.status, data.band); break;
+        case "delta":  her.bubble.textContent += data.text; ttsFeed(data.text); scrollDown(); break;
+        case "pause":  ttsPause(data.seconds); await doPause(data.seconds); break;
+        // ★★ mood / status 是**回合末尾**才吐的，带的是**这一轮**的事件 ——
+        //    原来这儿没接，于是"被暖到→脸红"要等**下一轮**才变脸。
+        //    接上之后：她话说完，脸当场就变（"回过味来"该有的时机）。
+        case "mood":   patchPortraitEvent(data.event); applyMood(data.value, data.band); break;
+        case "status": patchPortraitEvent(data.event); renderStatus(data.text, data.band); break;
+        // ★ 文案由后端给（措辞要看后端才知道的状态：她有没有说半句）
+        case "error":  her.bubble.textContent += "\n（" + data.message + "）"; ttsReset(); break;
+        case "done":   ttsFlush(); setConn("ok", "在"); break;
+      }
+    }
+  } catch (e) {
+    // 你自己按的「停」不算断线 —— 别往她的话后面补一句"连接断了"
+    if (!muted && !_stopRequested) {
+      her.bubble.textContent += "\n（连接断了）";
+      setConn("off", "断了");
+    }
+  } finally {
+    _activeCtl = null;
+    clearTimeout(watchdog);
+    her.msg.classList.remove("streaming");
+    document.body.classList.remove("turn-active");
+    refreshPortrait();
+    if (!_stopRequested) ttsFlush();   // 断流时也别把她最后半句吞掉
+    setBusy(false);
+    scrollDown();
+  }
+}
+
+/* ── 输入框：Enter 发，Shift+Enter 换行；随内容长高 ── */
+$("input").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$("input").addEventListener("input", (e) => {
+  e.target.style.height = "auto";
+  e.target.style.height = Math.min(e.target.scrollHeight, 120) + "px";
+});
+$("send").addEventListener("click", send);
+/* 停止：中断这一轮流。partial 的话留在气泡里 —— 她话说到一半停下，也该留着。
+   ★ 声音也要当场断：不然文字停了，她的声音还在自顾自往下说。 */
+$("stop").addEventListener("click", () => {
+  if (!_activeCtl) return;
+  _stopRequested = true;
+  ttsReset();
+  _activeCtl.abort();
+});
+$("voiceToggle").addEventListener("click", () => {
+  setVoice($("voiceToggle").dataset.on !== "1", true);
+});
+/* 断了才可点：重连（会重新拉历史，不会叠消息） */
+$("conn").addEventListener("click", () => {
+  if ($("conn").dataset.state === "off") startSession();
+});
+$("themeToggle").addEventListener("click", () => {
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+});
+$("webToggle").addEventListener("click", () => {
+  setWeb($("webToggle").dataset.on !== "1", true);
+});
+
+/* ★ 护栏：窗外/雨只是**装饰**，它出任何错都不该把时钟和会话一起带崩
+   （真踩过 —— 雨那段一个越界索引，整个界面都变成"连不上"）。 */
+try {
+  resizeRain();
+  refreshRainInk();
+  // ?weather= 是预览口子 —— 它**不该依赖后端**（后端没起来也该看得见雨）
+  if (_WEATHER) { document.body.dataset.weather = _WEATHER; syncRain(); }
+} catch (err) {
+  console.warn("窗外背景初始化失败，只用纸面：", err);
+}
+
+preloadPortraits();
+initPortraitMotion();    // 视差（呼吸与交叉淡入在 CSS / refreshPortrait 里）
+initPortraitBoard();     // `?portraits=1` 的图鉴页 —— 纯前端，后端没起来也开得了
+initPortraitPreview();   // `?pfswap=1` 轮播（截"淡入中途"那一帧用）
+tickClock();
+setInterval(tickClock, 20000);
+startSession().then(() => setBusy(false));
+</script>
+</body>
+</html>
+
+

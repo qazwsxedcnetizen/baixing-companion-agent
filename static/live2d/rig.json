@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "canvas": 1024,
+  "source": "D:\\kkkk\\图片\\baixing_live2d (2026-10-27, 豆包交付)",
+  "note": "eye_l 是镜像补的；源里那只眼的 sclera/iris 被抠坏了，详见 gen_rig.py 头注释",
+  "pivot_head": [
+    510,
+    500
+  ],
+  "layers": [
+    {
+      "id": "hair_back",
+      "file": "hair_back.webp",
+      "bind": "body",
+      "z": -4
+    },
+    {
+      "id": "body",
+      "file": "body.webp",
+      "bind": "body",
+      "z": -2
+    },
+    {
+      "id": "head",
+      "file": "head.webp",
+      "bind": "head",
+      "z": 1
+    },
+    {
+      "id": "ear_l",
+      "file": "ear_l.webp",
+      "bind": "head",
+      "z": 3
+    },
+    {
+      "id": "ear_r",
+      "file": "ear_r.webp",
+      "bind": "head",
+      "z": 3
+    },
+    {
+      "id": "nose",
+      "file": "nose.webp",
+      "bind": "head",
+      "z": 4
+    }
+  ],
+  "eyes": {
+    "l": {
+      "base": "eye_l_base.webp",
+      "iris": "eye_l_iris.webp",
+      "mask": "eye_l_mask.webp",
+      "lid": "eye_l_lid.webp",
+      "bbox": [
+        384,
+        310,
+        481,
+        373
+      ],
+      "iris_bbox": [
+        403,
+        321,
+        462,
+        360
+      ]
+    },
+    "r": {
+      "base": "eye_r_base.webp",
+      "iris": "eye_r_iris.webp",
+      "mask": "eye_r_mask.webp",
+      "lid": "eye_r_lid.webp",
+      "bbox": [
+        536,
+        297,
+        642,
+        366
+      ],
+      "iris_bbox": [
+        557,
+        310,
+        620,
+        352
+      ]
+    }
+  },
+  "brows": {
+    "l": {
+      "file": "brow_l.webp",
+      "bbox": [
+        536,
+        276,
+        640,
+        293
+      ]
+    },
+    "r": {
+      "file": "brow_r.webp",
+      "bbox": [
+        378,
+        286,
+        470,
+        310
+      ]
+    }
+  },
+  "mouth": {
+    "open": "mouth_open.webp",
+    "closed": "mouth_closed.webp",
+    "bbox": [
+      475,
+      429,
+      556,
+      468
+    ],
+    "open_bbox": [
+      484,
+      438,
+      547,
+      459
+    ]
+  },
+  "hair_front": {
+    "file": "hair_front.webp",
+    "pivot": [
+      510,
+      210
+    ]
+  }
+}

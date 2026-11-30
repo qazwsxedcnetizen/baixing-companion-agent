@@ -1,0 +1,15 @@
+fastapi==0.135.1
+uvicorn==0.46.0
+httpx==0.28.1
+httpx-sse==0.4.3
+langchain==1.2.12
+langchain-core==1.2.18
+langchain-openai==1.1.11
+python-dotenv==1.2.1
+sse-starlette==3.3.4
+PyYAML==6.0.3
+edge-tts==7.3.1
+pywebview==6.2.1
+pydantic==2.12.5
+pillow==12.2.0
+numpy==2.4.4

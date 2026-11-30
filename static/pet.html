@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>白星</title>
+<!--
+  桌宠窗口（2026-11-17）—— `run.py` 默认打开的就是这一页；`run.py --full` 才是原来那个大窗。
+
+  改之前先读：
+  - 窗口 360×560、无边框、置顶、不可缩放 —— 尺寸在 run.py 的 _PET_SIZE。
+  - **拖拽只认页头 #bar**：pywebview 的 easy_drag 会让整页都能拖，输入框选字会被抢走。
+  - 浏览器里没有 window.pywebview：拖拽 / 关闭按钮自动退化成不响应（方便调试）。
+  - `?probe=1` 把验收结果写进 <title>，无头 Edge 用 --dump-dom 读。
+
+  ⚠️ 目录 URL `/static/live2d/` 会 404（StaticFiles 默认 html=False）—— 资源要带文件名。
+-->
+<style>
+  :root {
+    --ink: 34, 34, 34;
+    --card: #fffdf9;
+    --line: rgba(34, 34, 34, .12);
+    --accent: #6f8fb0;
+    --bubble: #fff;
+  }
+  :root[data-theme="dark"] {
+    --ink: 232, 228, 220;
+    --card: #1b1e24;
+    --line: rgba(232, 228, 220, .14);
+    --accent: #8fb0cf;
+    --bubble: #23272e;
+  }
+
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    /* 透明底 + .pet 自己画圆角：窗口用 transparent=True 才有真正的圆角。
+       ⚠️ 如果 Windows 上看到白角/黑角，把 run.py 的 transparent 改 False，
+          并把下面 .pet 的 border-radius 去掉（方角卡片不会露馅）。 */
+    background: transparent;
+    color: rgb(var(--ink));
+    font: 13px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+    overflow: hidden;
+    user-select: none;          /* 桌宠里能选字会让人以为卡住；输入框单独放开 */
+  }
+
+  .pet {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  /* ── 页头：拖拽区 + 三个开关 + 关闭 ─────────────── */
+  .bar {
+    flex: 0 0 auto;
+    display: flex; align-items: center; gap: 6px;
+    padding: 6px 8px 6px 12px;
+    border-bottom: 1px solid var(--line);
+    cursor: grab;
+  }
+  .bar:active { cursor: grabbing; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #7fae8a; box-shadow: 0 0 0 3px rgba(127, 174, 138, .16);
+  }
+  .dot[data-state="off"] { background: #c08078; box-shadow: 0 0 0 3px rgba(192, 128, 120, .16); }
+  .name { font-size: 12.5px; letter-spacing: .08em; opacity: .7; }
+  .tools { margin-left: auto; display: flex; gap: 3px; }
+  .tbtn {
+    font: inherit; font-size: 11.5px; line-height: 1;
+    padding: 4px 6px; border-radius: 6px;
+    border: 1px solid transparent; background: transparent; color: inherit;
+    cursor: pointer; opacity: .72;
+  }
+  .tbtn:hover { border-color: var(--line); opacity: 1; }
+  .tbtn[data-on="0"] { opacity: .38; text-decoration: line-through; }
+
+  /* ── 她 ─────────────────────────────────────────── */
+  .stage {
+    flex: 0 0 auto; height: 320px;
+    display: flex; align-items: flex-end; justify-content: center;
+    background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, .92), transparent 70%);
+  }
+  :root[data-theme="dark"] .stage {
+    background: radial-gradient(circle at 50% 38%, rgba(143, 176, 207, .10), transparent 70%);
+  }
+  #stage { display: block; width: 320px; height: 320px; }
+
+  /* ── 气泡：只放她这一轮的话 ─────────────────────── */
+  .bubble {
+    flex: 0 1 auto;
+    margin: 0 12px 6px;
+    padding: 8px 10px;
+    max-height: 104px;
+    overflow-y: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--bubble);
+    white-space: pre-wrap;
+    word-break: break-word;
+    user-select: text;
+  }
+  .bubble[hidden] { display: none; }
+
+  /* ── 输入 ───────────────────────────────────────── */
+  .composer {
+    flex: 0 0 auto;
+    display: flex; align-items: flex-end; gap: 6px;
+    padding: 0 10px 6px;
+  }
+  #input {
+    flex: 1; min-width: 0;
+    font: inherit; font-size: 13px;
+    padding: 7px 9px;
+    max-height: 72px;
+    border: 1px solid var(--line); border-radius: 9px;
+    background: var(--bubble); color: inherit;
+    resize: none; outline: none;
+    user-select: text;
+  }
+  #input:focus { border-color: var(--accent); }
+  #mic, #send {
+    flex: 0 0 auto;
+    font: inherit; font-size: 12.5px;
+    padding: 7px 10px; border-radius: 9px;
+    border: 1px solid var(--line);
+    background: var(--bubble); color: inherit;
+    cursor: pointer;
+  }
+  #send { background: var(--accent); border-color: var(--accent); color: #fff; }
+  #send:disabled { opacity: .45; cursor: default; }
+  #mic:disabled { opacity: .32; cursor: not-allowed; }
+  #mic.rec {
+    background: #c08078; border-color: #c08078; color: #fff;
+    animation: rec-pulse 1s ease-in-out infinite;
+  }
+  @keyframes rec-pulse { 50% { opacity: .55; } }
+
+  .foot {
+    flex: 0 0 auto;
+    padding: 0 12px 8px;
+    font-size: 11px; color: rgba(var(--ink), .45);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+</style>
+</head>
+<body>
+<div class="pet">
+  <header class="bar" id="bar">
+    <span class="dot" id="conn" data-state="ok"></span>
+    <span class="name">白星</span>
+    <span class="tools">
+      <button id="voiceToggle" class="tbtn" type="button" data-on="1" title="她会说话">声</button>
+      <button id="webToggle" class="tbtn" type="button" data-on="1" title="可以联网查东西">网</button>
+      <button id="themeToggle" class="tbtn" type="button" title="切到夜里">夜</button>
+      <button id="close" class="tbtn" type="button" title="关掉">×</button>
+    </span>
+  </header>
+
+  <div class="stage"><canvas id="stage" width="720" height="720"></canvas></div>
+
+  <div class="bubble" id="bubble" hidden></div>
+
+  <div class="composer">
+    <textarea id="input" rows="1" placeholder="说点什么……"></textarea>
+    <button id="mic" type="button" title="按住说话">听</button>
+    <button id="send" type="button">说</button>
+  </div>
+
+  <div class="foot" id="statusLine"></div>
+</div>
+
+<script type="module" src="/static/js/pet.js"></script>
+</body>
+</html>

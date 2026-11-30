@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>白星 · 绑定预览</title>
+<!--
+  绑定预览页（2026-10-27）—— **不是主界面**，是用来判断"会动的她值不值得换掉 34 张立绘"的样机。
+
+  开法：http://127.0.0.1:8001/static/live2d/index.html
+    ?probe=1        自动验收：睁/闭眼、张嘴/闭嘴各画一帧，量像素差，结果写进 <title>
+    ?pose=shy&lid=1 定住一个姿势（截图用）
+    ?hour=night     没实现，别用
+
+  ⚠️ 目录 URL `/static/live2d/` 会 404（StaticFiles 是默认的 html=False），必须带 index.html。
+-->
+<style>
+  :root {
+    --ink: 34, 34, 34;
+    --line: rgba(34, 34, 34, .12);
+    --bg: #f6f5f2;
+    --card: #fff;
+    --accent: #6f8fb0;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 18px 22px 40px;
+    background: var(--bg); color: rgb(var(--ink));
+    font: 14px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  h1 { font-size: 17px; font-weight: 600; margin: 0 0 2px; letter-spacing: .02em; }
+  .sub { color: rgba(var(--ink), .55); font-size: 12.5px; margin-bottom: 16px; }
+  .wrap { display: flex; gap: 26px; align-items: flex-start; flex-wrap: wrap; }
+
+  /* 大图：正方形（源画布就是方的） */
+  .stage {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 8px; box-shadow: 0 1px 4px rgba(var(--ink), .06);
+  }
+  #big { display: block; width: 560px; height: 560px; border-radius: 8px; }
+
+  /* 实际尺寸：照抄主界面 .portrait 的框（最高 320、白底、3:4） */
+  .realbox { margin-top: 12px; display: flex; gap: 14px; align-items: flex-end; }
+  .portrait {
+    width: 240px; height: 320px; background: #fff;
+    border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #small { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .caphint { font-size: 12px; color: rgba(var(--ink), .5); line-height: 1.5; }
+
+  .panel { width: 430px; }
+  .sec { margin-bottom: 18px; }
+  .sec > h2 {
+    font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase;
+    color: rgba(var(--ink), .45); margin: 0 0 8px;
+  }
+  .exprs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  button {
+    font: inherit; font-size: 13px; padding: 6px 8px; cursor: pointer;
+    background: var(--card); color: inherit;
+    border: 1px solid var(--line); border-radius: 8px;
+    transition: background .15s, border-color .15s, transform .1s;
+  }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .row label { font-size: 13px; color: rgba(var(--ink), .7); display: flex; align-items: center; gap: 6px; }
+  input[type=text] {
+    font: inherit; padding: 6px 9px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; color: inherit; flex: 1; min-width: 160px;
+  }
+  input[type=range] { width: 150px; accent-color: var(--accent); }
+  .meter { height: 6px; background: rgba(var(--ink), .08); border-radius: 3px; overflow: hidden; width: 150px; }
+  .meter > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .05s linear; }
+  .stat { font-size: 12px; color: rgba(var(--ink), .5); font-variant-numeric: tabular-nums; }
+  .warn { color: #b4534b; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<h1>白星 · 绑定预览</h1>
+<div class="sub">
+  19 个图层自己绑的：眨眼 / 口型 / 呼吸 / 头微转 / 视线 / 发丝。
+  <b>左眼是镜像补的</b>（源素材那只抠坏了），320px 下看不出来 —— 全看大图能看见外眼角的小瑕疵。
+</div>
+
+<div class="wrap">
+  <div>
+    <div class="stage"><canvas id="big" width="1120" height="1120"></canvas></div>
+    <div class="realbox">
+      <div class="portrait"><canvas id="small" width="480" height="640"></canvas></div>
+      <div class="caphint">
+        左边是<b>主界面里那个框</b>的真实尺寸<br>
+        （240×320，白底，3:4）<br>
+        <span class="stat" id="stat">加载中…</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="sec">
+      <h2>表情</h2>
+      <div class="exprs" id="exprs"></div>
+    </div>
+
+    <div class="sec">
+      <h2>动作</h2>
+      <div class="row">
+        <button id="blink">眨一下</button>
+        <label><input type="checkbox" id="auto" checked> 自动眨眼</label>
+        <label><input type="checkbox" id="follow" checked> 视线跟鼠标</label>
+        <button id="reset">回正</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>说话（真的调 /api/tts，取音量驱动口型）</h2>
+      <div class="row">
+        <input type="text" id="line" value="今天……我在窗边坐了很久。">
+        <button id="speak">说</button>
+      </div>
+      <div class="row">
+        <span class="stat">音量</span>
+        <div class="meter"><i id="vol"></i></div>
+        <span id="ttsnote" class="stat"></span>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h2>手动摆（调绑定用）</h2>
+      <div class="row"><label>歪头 <input type="range" id="s-tilt" min="-1" max="1" step="0.01" value="0"></label></div>
+      <div class="row"><label>眼皮 <input type="range" id="s-lid" min="0" max="1" step="0.01" value="0"></label></div>
+      <div class="row"><label>张嘴 <input type="range" id="s-mouth" min="0" max="1" step="0.01" value="0"></label></div>
+      <div class="row"><label>眉毛 <input type="range" id="s-brow" min="-1" max="1" step="0.01" value="0"></label></div>
+      <div class="row"><label>腮红 <input type="range" id="s-blush" min="0" max="1" step="0.01" value="0"></label></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { createRig, EXPRESSIONS } from "./rig.js";
+
+const $ = (id) => document.getElementById(id);
+const bigEl = $("big"), smallEl = $("small");
+const qs = new URLSearchParams(location.search);
+
+let rig = null;
+const errors = [];
+window.addEventListener("error", (e) => errors.push(String(e.message || e)));
+
+// ── 小窗：把大画布缩进去（模拟 object-fit: contain）──────────────
+function blitSmall() {
+  const g = smallEl.getContext("2d");
+  g.fillStyle = "#fff";
+  g.fillRect(0, 0, smallEl.width, smallEl.height);
+  const s = Math.min(smallEl.width, smallEl.height);
+  g.drawImage(bigEl, (smallEl.width - s) / 2, (smallEl.height - s) / 2, s, s);
+}
+
+// ── 说话：真的走 /api/tts，AnalyserNode 取包络 ──────────────────
+let ac = null, analyser = null, tbuf = null, mouthFromAudio = 0;
+async function speak(text) {
+  $("ttsnote").textContent = "";
+  try {
+    const res = await fetch("/api/tts", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const buf = await res.arrayBuffer();
+    ac = ac || new AudioContext();
+    await ac.resume();
+    const audio = await ac.decodeAudioData(buf);
+    analyser = ac.createAnalyser();
+    analyser.fftSize = 1024;
+    const src = ac.createBufferSource();
+    src.buffer = audio;
+    src.connect(analyser);
+    analyser.connect(ac.destination);
+    src.start();
+    tbuf = new Uint8Array(analyser.fftSize);
+    mouthFromAudio = 1;
+    $("ttsnote").textContent = "播放中…";
+    src.onended = () => { mouthFromAudio = 0; $("ttsnote").textContent = "说完了"; };
+  } catch (e) {
+    // 后端没起来也能看口型：用一条合成的包络凑合
+    $("ttsnote").textContent = "连不上 /api/tts，用合成包络代替";
+    mouthFromAudio = 2;
+    setTimeout(() => { mouthFromAudio = 0; }, 3200);
+  }
+}
+function mouthLevel(t) {
+  if (mouthFromAudio === 1 && analyser) {
+    analyser.getByteTimeDomainData(tbuf);
+    let sum = 0;
+    for (let i = 0; i < tbuf.length; i++) { const v = (tbuf[i] - 128) / 128; sum += v * v; }
+    return Math.min(1, Math.sqrt(sum / tbuf.length) * 5.5);
+  }
+  if (mouthFromAudio === 2) {
+    // 假装在说话：音节感 = 8Hz 载波 × 短语包络
+    const phrase = Math.max(0, Math.sin(t * 1.6));
+    return Math.abs(Math.sin(t * 26)) * phrase * 0.75;
+  }
+  return 0;
+}
+
+// ── 主流程 ─────────────────────────────────────────────────────
+let manualMouth = null;          // 滑块一动就接管口型，松开滑块后交还音频
+
+async function main() {
+  rig = await createRig(bigEl, "./");
+
+  // 表情按钮
+  const box = $("exprs");
+  for (const name of Object.keys(EXPRESSIONS)) {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => {
+      rig.setExpression(name);
+      [...box.children].forEach((x) => x.classList.remove("on"));
+      b.classList.add("on");
+      setTimeout(() => {
+        for (const [id, key] of [["s-tilt", "tilt"], ["s-lid", "lid"], ["s-brow", "browTilt"], ["s-blush", "blush"]]) {
+          $(id).value = rig.target[key];
+        }
+      }, 0);
+    };
+    box.appendChild(b);
+  }
+
+  // 手动滑块覆盖表情：直接写 rig.target
+  $("s-tilt").oninput = (e) => { rig.target.tilt = +e.target.value; };
+  $("s-lid").oninput = (e) => { rig.target.lid = +e.target.value; };
+  $("s-brow").oninput = (e) => { rig.target.browTilt = +e.target.value; };
+  $("s-blush").oninput = (e) => { rig.target.blush = +e.target.value; };
+  $("s-mouth").oninput = (e) => { manualMouth = +e.target.value; };
+  // 每帧现取音量：滑块优先，其次真音频，最后是"连不上后端"的合成包络
+  rig.mouthSource = () => (manualMouth !== null ? manualMouth : mouthLevel(performance.now() / 1000));
+
+  $("blink").onclick = () => rig.blinkNow();
+  $("auto").onchange = (e) => { rig.autoBlink = e.target.checked; };
+  $("follow").onchange = (e) => { rig.follow = e.target.checked; };
+  $("reset").onclick = () => {
+    rig.setExpression("calm", 300);
+    rig.target.gaze = [0, 0];
+    manualMouth = null;
+    for (const id of ["s-tilt", "s-lid", "s-mouth", "s-brow", "s-blush"]) $(id).value = 0;
+  };
+  $("speak").onclick = () => speak($("line").value || "……");
+
+  bigEl.addEventListener("pointermove", (e) => {
+    const r = bigEl.getBoundingClientRect();
+    rig.pointer = [(e.clientX - r.left) / r.width * 2 - 1, (e.clientY - r.top) / r.height * 2 - 1];
+  });
+  bigEl.addEventListener("pointerleave", () => { rig.pointer = [0, 0]; });
+
+  rig.start();
+  const tick = () => {
+    blitSmall();
+    $("stat").textContent = `${rig.frames} 帧 · ${Math.round(rig.blink * 100)}% 闭眼 · ${Math.round(rig.mouth * 100)}% 张嘴`;
+    requestAnimationFrame(tick);
+  };
+  tick();
+
+  // ?pose=名字&lid=1 —— 定住一个姿势给截图用（关掉自动眨眼和循环 = 每帧一样）
+  if (qs.get("pose")) {
+    rig.stop();
+    rig.autoBlink = false;
+    rig.nextBlink = 1e9;
+    rig.setExpression(qs.get("pose"), 1);
+    // 任何参数都能用 ?tilt= / ?brow= / ?blush= 单独覆盖，方便截图核对
+    for (const [q, k] of [["tilt", "tilt"], ["brow", "browTilt"], ["raise", "browRaise"], ["blush", "blush"], ["lid", "lid"]]) {
+      if (qs.has(q)) rig.target[k] = +qs.get(q);
+    }
+    for (const k of ["lid", "browRaise", "browTilt", "tilt", "blush", "mouthForm"]) rig.cur[k] = rig.target[k];
+    rig.cur.gaze = [...rig.target.gaze];
+    if (qs.has("gaze")) rig.cur.gaze = qs.get("gaze").split(",").map(Number);
+    if (qs.has("mouth")) rig.mouth = +qs.get("mouth");
+    rig.draw();
+    blitSmall();
+  }
+
+  if (qs.get("probe")) await probe();
+  document.body.dataset.rig = "ready";
+}
+
+/** 验收探针：量的是**画布像素**，不是"我觉得动了"。 */
+async function probe() {
+  const ctx = bigEl.getContext("2d");
+  const k = bigEl.width / rig.size;
+  const region = (srcBox) => {
+    const [x0, y0, x1, y1] = srcBox.map((v) => Math.round(v * k));
+    return ctx.getImageData(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)).data;
+  };
+  const diff = (a, b) => {
+    let s = 0;
+    for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]);
+    return s / (a.length / 4);
+  };
+  const eyeBox = rig.eyes.l.bbox;
+  const mouthBox = rig.rig.mouth.bbox;
+
+  rig.stop();                      // ★ 必须停掉 rAF：不然量到的可能不是我们画的那一帧
+  rig.autoBlink = false; rig.nextBlink = 1e9;
+  rig.blink = 0; rig.mouth = 0; rig.cur.lid = 0;
+  rig.draw();
+  const eyeOpen = region(eyeBox), mouthShut = region(mouthBox);
+
+  rig.blink = 1; rig.draw();
+  const eyeShut = region(eyeBox);
+
+  rig.blink = 0; rig.mouth = 1; rig.draw();
+  const mouthOpen = region(mouthBox);
+
+  rig.blink = 0; rig.mouth = 0;
+
+  const files = Object.keys(rig.img);
+  const broken = files.filter((f) => !rig.img[f].naturalWidth);
+  const res = {
+    layers: files.length,
+    broken,
+    frames: rig.frames,
+    eye: +diff(eyeOpen, eyeShut).toFixed(2),
+    mouth: +diff(mouthShut, mouthOpen).toFixed(2),
+    errors,
+  };
+  const ok = broken.length === 0 && res.eye > 3 && res.mouth > 2 && errors.length === 0;
+  document.title = `${ok ? "RIG-OK" : "RIG-FAIL"} ` + JSON.stringify(res);
+  document.body.dataset.probe = document.title;
+}
+
+main().catch((e) => {
+  document.title = "RIG-FAIL " + e.message;
+  document.body.dataset.probe = document.title;
+  console.error(e);
+});
+</script>
+</body>
+</html>
