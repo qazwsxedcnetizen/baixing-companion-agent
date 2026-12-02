@@ -1,0 +1,77 @@
+{
+  "Version": 3,
+  "Parameters": [
+    {
+      "Id": "ParamAngleZ",
+      "GroupId": "",
+      "Name": "头部倾斜"
+    },
+    {
+      "Id": "ParamAngleY",
+      "GroupId": "",
+      "Name": "低头与抬眼"
+    },
+    {
+      "Id": "ParamBreath",
+      "GroupId": "",
+      "Name": "呼吸"
+    },
+    {
+      "Id": "ParamEyeLOpen",
+      "GroupId": "",
+      "Name": "画面左眼开合"
+    },
+    {
+      "Id": "ParamEyeROpen",
+      "GroupId": "",
+      "Name": "画面右眼开合"
+    },
+    {
+      "Id": "ParamMouthOpenY",
+      "GroupId": "",
+      "Name": "开口"
+    },
+    {
+      "Id": "ParamMouthForm",
+      "GroupId": "",
+      "Name": "唇角与口型"
+    },
+    {
+      "Id": "ParamBrow",
+      "GroupId": "",
+      "Name": "眉形"
+    },
+    {
+      "Id": "ParamHairSwing",
+      "GroupId": "",
+      "Name": "鬓发随动"
+    },
+    {
+      "Id": "ParamGesture",
+      "GroupId": "",
+      "Name": "肩肘带动"
+    },
+    {
+      "Id": "ParamHandFollow",
+      "GroupId": "",
+      "Name": "腕与书的跟随"
+    },
+    {
+      "Id": "ParamBodyLean",
+      "GroupId": "",
+      "Name": "上身重心"
+    },
+    {
+      "Id": "ParamFreeArm",
+      "GroupId": "",
+      "Name": "空手一侧的手臂"
+    }
+  ],
+  "ParameterGroups": [],
+  "Parts": [
+    {
+      "Id": "PartRoot",
+      "Name": "白星"
+    }
+  ]
+}

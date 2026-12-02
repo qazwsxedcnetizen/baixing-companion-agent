@@ -108,11 +108,11 @@
     position: absolute; inset: 0;
     background-position: center; background-size: cover; background-repeat: no-repeat;
   }
-  .back.day { background-image: url("/static/backdrop/day.webp"); }
+  .back.day { background-image: url("/stage/day.webp"); }
   /* ★ 夜景只改 opacity（可插值、能平滑补间）—— 直接换 background-image 是
      **不可插值**的，浏览器会硬切（氛围条踩过同一个坑）。 */
   .back.night {
-    background-image: url("/static/backdrop/night.webp");
+    background-image: url("/stage/night.webp");
     opacity: 0; transition: opacity 1.2s linear;
   }
   /* ★ 窗景跟**主题**走，不跟真实时间走。
@@ -510,7 +510,7 @@
     position: absolute; inset: 0;
     width: 100%; height: 100%; object-fit: contain; display: block;
   }
-  #portraitPrev { z-index: 0; }      /* 旧图留在下层配淡入 */
+  #motionFrame {position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:2;}      /* 旧图留在下层配淡入 */
   #portraitImg { z-index: 1; }
   .portrait img.enter { animation: pfIn .34s ease both; }
   @keyframes pfIn { from { opacity: 0; } }
@@ -689,8 +689,8 @@
   .who-block {gap:3px;}
   .panel .rule {display:none;}
   .portrait {min-height:125px;max-height:none;border-radius:70px 70px 16px 16px;background:#e7eef2;isolation:isolate;}
-  .portrait::before {content:"";position:absolute;inset:0;background:linear-gradient(0deg,transparent,#fff9),url("/static/backdrop/day.webp") center/cover;opacity:.7;}
-  :root[data-theme="dark"] .portrait::before {background-image:linear-gradient(0deg,transparent,#dbe4ed70),url("/static/backdrop/night.webp");}
+  .portrait::before {content:"";position:absolute;inset:0;background:linear-gradient(0deg,transparent,#fff9),url("/stage/day.webp") center/cover;opacity:.7;}
+  :root[data-theme="dark"] .portrait::before {background-image:linear-gradient(0deg,transparent,#dbe4ed70),url("/stage/night.webp");}
   :root[data-theme="dark"] .portrait {filter:none;background:#d3dcdf;}
   :root[data-theme="dark"] .portrait::before {opacity:.35;}
   .pf-sway {mix-blend-mode:normal;}
@@ -706,7 +706,23 @@
     body.panel-open .chat-head #panelToggle {position:relative;left:min(302px,83vw);z-index:7;background:var(--field-bg);}
   }
   @media(max-height:620px) {.panel {padding-top:12px;padding-bottom:12px;gap:7px;}}
+
+  #recordVoice {font:inherit;font-size:12px;padding:5px 8px;background:var(--field-bg);color:var(--dim);border:1px solid var(--line);border-radius:8px;cursor:pointer;}
+  .pf-breath {transform-origin:50% 98%;transition:rotate .55s ease,translate .55s ease;}
+  [data-phase="thinking"] .pf-breath {rotate:-1deg;translate:0 1px;}
+  [data-phase="listening"] .pf-breath {rotate:.8deg;translate:0 -1px;}
+  [data-phase="responding"] .pf-breath {rotate:var(--voice-nod,0deg);}
+  [data-phase="responding"] .pf-sway :is(img,canvas) {animation:reply-motion 3s ease-in-out infinite;}
+  [data-phase="responding"] #portraitImg.enter {animation:pfIn .34s ease both,reply-motion 3s ease-in-out infinite;}
+  @keyframes reply-motion {50% {translate:0 -1.5px;rotate:.5deg;}}
+  @media(prefers-reduced-motion:reduce) {.pf-sway,.pf-breath,.portrait img,.portrait canvas,.portrait img.enter,[data-phase] .pf-breath {animation:none!important;transition:none!important;transform:none!important;rotate:none!important;translate:none!important;}}
 </style>
+<style>
+#cubismAvatar { position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center bottom; }
+#avatarSwitch {align-self:center;cursor:pointer;background:transparent;color:var(--dim);font:inherit;font-size:12px;border:1px solid var(--line);border-radius:12px;padding:3px 12px;}
+#pfSway[hidden],#cubismAvatar[hidden],#avatarSwitch[hidden]{display:none;}
+</style>
+<script src="/stage/core.js"></script><script src="/stage/conversation.js"></script><script src="/stage/inkstar/rig.js" data-base="../student/" data-model="student"></script>
 </head>
 <body class="booting" data-band="平">
 
@@ -753,7 +769,7 @@
       <div class="thread" id="log">
         <!-- 空状态：还没有历史时，别给她看一块空白 -->
         <div class="intro" id="intro" hidden>
-          <img class="intro-avatar" src="/static/portraits/calm.webp" alt="">
+          <img class="intro-avatar" src="/stage/student/avatar.png" alt="">
           <div class="intro-name">白星</div>
           <div class="intro-line" id="introLine">她在窗边，等你开口。</div>
         </div>
@@ -766,7 +782,7 @@
         <textarea id="input" rows="1" aria-label="消息" placeholder="和白星说点什么……"></textarea>
         <div class="composer-actions">
           <span class="composer-hint">Enter 说 · Shift+Enter 换行</span>
-          <button id="stop" type="button" hidden>停止</button>
+          <button id="recordVoice" type="button" hidden>语音输入</button><button id="stop" type="button" hidden>停止</button>
           <button id="send" type="button">发送</button>
         </div>
       </div>
@@ -784,19 +800,17 @@
 
     <div class="rule"></div>
 
-    <!-- 她的样子：状态驱动的小窗。图在 static/portraits/*.webp（34 张，白底整幅插画）
-         —— 中文名 → slug 的对照、以及"哪张什么时候出现"，见 js/portrait.js 里的
-            PORTRAITS / PORTRAIT_RULES 两张表；开 `?portraits=1` 有张图鉴页可以当面核对。
-         ★ 两层的理由：换图时旧图留在 #portraitPrev 下层，新图淡入 —— 不然是硬切。 -->
     <div class="portrait" id="portrait" aria-hidden="true">
+      <canvas id="cubismAvatar" width="520" height="780" hidden></canvas>
       <div class="pf-sway" id="pfSway">
         <div class="pf-breath">
-          <img id="portraitPrev" alt="">
-          <img id="portraitImg" src="/static/portraits/calm.webp" alt="">
+          <canvas id="motionFrame" width="256" height="384" aria-hidden="true" hidden></canvas>
+          <img id="portraitImg" src="/stage/student/standing.webp" alt="">
         </div>
       </div>
     </div>
 
+    <button id="avatarSwitch" type="button" hidden></button>
     <div class="field">
       <div class="label">氛 围</div>
       <div class="mood-bar" id="moodBar"></div>
@@ -832,27 +846,10 @@
   </aside>
 </div>
 
-<!-- 图鉴页：只在 `?portraits=1` 时显示（见 JS 里的 initPortraitBoard）。
-     纯前端，后端没起来也打得开 —— 加完新图随手开一眼就知道挂上没挂上。 -->
-<div id="pfBoard" hidden>
-  <div class="pf-head">
-    <b>她的图</b>
-    <span>点一张钉住，再点取消 · <b>虚线框 = 还没挂规则</b> · Esc 关闭</span>
-  </div>
-  <div class="pf-grid" id="pfGrid"></div>
-</div>
-
-<!-- ★ 这里是"壳"：聊天、主题、雨、钟表、会话。四块独立的活拆到了 /static/js/ ——
-     她出声(tts.js)、她的样子(portrait.js)、SSE 解析(sse.js)、两个小工具(dom.js)。
-     仍然**零构建**：原生 ES module，浏览器直接加载，改完刷新就见效。
-     ⚠️ 模块是**延迟执行**的（DOM 解析完才跑），所以下面这些代码能放心取元素。 -->
 <script type="module">
 import { $, clamp01 } from "/static/js/dom.js";
-import { setVoice, ttsFeed, ttsFlush, ttsPause, ttsReset } from "/static/js/tts.js";
-import {
-  refreshPortrait, setPortraitEvent, patchPortraitEvent, greetBriefly,
-  initPortraitMotion, initPortraitBoard, initPortraitPreview, preloadPortraits,
-} from "/static/js/portrait.js";
+import { voicePending, visualSpeech, voiceShape, prepareVoice, setVoice, ttsFeed, ttsFlush, ttsPause, ttsReset } from "/stage/tts.js";
+function setPhase(phase) { document.body.dataset.phase = phase; }
 import { readSSE } from "/static/js/sse.js";
 
 /* ── 昼夜 ────────────────────────────────────────
@@ -910,7 +907,6 @@ function applyMood(value, band) {
   // 墨气压淡一点 —— 窗外有天光了，这一层别再把画面糊住
   $("wash").style.opacity    = (0.02 + 0.16 * t).toFixed(3);
   if (band) document.body.dataset.band = band;
-  refreshPortrait();
 }
 function renderStatus(text, band) {
   if (text) {
@@ -918,7 +914,6 @@ function renderStatus(text, band) {
     $("headStatus").textContent = text;   // 顶栏也跟一份 —— 窄窗收起右栏时还看得见
   }
   if (band) document.body.dataset.band = band;
-  refreshPortrait();
 }
 
 /* 连接状态：一个点 + 一个字。断了才可点（重连）。 */
@@ -1083,7 +1078,6 @@ function tickClock() {
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
   $("clock").textContent = `${d.getMonth() + 1}月${d.getDate()}日 周${wd} · ${hh}:${mm}`;
-  refreshPortrait();   // 跨过"深夜"那条线时要自己换图
 }
 
 /* ── 日期分隔 ────────────────────────────────────
@@ -1116,15 +1110,17 @@ function ensureDay(iso) {
 /* ── 停顿：真的停下来 ────────────────────────────
    「（停）」/「（停久）」不在正文里出现 —— 后端把它摘出来变成 pause 事件，
    时长也由后端给。前端只负责等。 */
-function doPause(seconds) {
+function doPause(seconds,signal) {
   document.body.classList.add("pausing");
-  refreshPortrait();            // 停下来的时候她想说又没说 → 「嘘，安静点」
   return new Promise((resolve) => {
-    setTimeout(() => {
-      document.body.classList.remove("pausing");
-      refreshPortrait();
-      resolve();
-    }, Math.max(0, seconds) * 1000);
+    let timer;
+    const finish=()=>{
+      clearTimeout(timer);signal.removeEventListener('abort',finish);
+      document.body.classList.remove("pausing");resolve();
+    };
+    timer=setTimeout(finish,Math.max(0,seconds)*1000);
+    signal.addEventListener('abort',finish,{once:true});
+    if(signal.aborted)finish();
   });
 }
 
@@ -1239,7 +1235,8 @@ function setBusy(busy) {
   // ★ 她说话时**输入框照常可用** —— 你可以先把下一句打好，只有"发送"被拦住。
   //   以前整个输入框置灰，像被锁住，是"工具"的做法，不是"对话"的做法。
   $("input").disabled = false;
-  $("send").disabled = busy;
+  $("recordVoice").disabled = busy || micState === "changing";
+  $("send").disabled = busy || micState !== "off";
   $("stop").hidden = !busy;
   if (!busy) $("input").focus();
 }
@@ -1250,13 +1247,10 @@ async function startSession() {
     const resp = await fetch("/api/session/start", { method: "POST" });
     if (!resp.ok) throw new Error("HTTP " + resp.status);
     const s = await resp.json();
+    $("recordVoice").hidden = !s.asr?.ok;
     setConn("ok", "在");
     applyMood(s.mood, s.band);
     renderStatus(s.status, s.band);
-    setPortraitEvent(s.event || null);
-    greetBriefly(6000);                         // 刚打开这几秒：她跟你打招呼
-    setTimeout(refreshPortrait, 6200);
-    refreshPortrait();
     if (s.relation) $("relation").textContent = s.relation;
     if (s.theme) setTheme(s.theme, false);   // 服务端存过的选择优先
     setWeb(s.web !== false, false);          // 联网开关（老库没这条记录 = 开）
@@ -1288,13 +1282,19 @@ async function startSession() {
 }
 
 /* ── 说话 ──────────────────────────────────────── */
+const conversation=BaixingConversation.create();
+let textMotionEnd=0;
 let _activeCtl = null;        // 当前这一轮的 AbortController —— 停止按钮要用
 let _stopRequested = false;   // 是你按了"停"，不是网断了
 
+// Unlock and warm the audio graph during the user gesture that starts typing.
+$("input").addEventListener("pointerdown",prepareVoice,{passive:true});
+$("input").addEventListener("keydown",prepareVoice,{once:true});
 async function send() {
-  if (_busy) return;
+  if (_busy || micState !== "off") return;
   const text = $("input").value.trim();
   if (!text) return;
+  prepareVoice();
   $("input").value = "";
   $("input").style.height = "auto";
   $("intro").hidden = true;   // 第一句话一出口，空状态就退场
@@ -1302,9 +1302,11 @@ async function send() {
 
   const her = addMessage("her", { animate: true });
   her.msg.classList.add("streaming");
+  clearTimeout(restTimer);
+  conversation.begin(text);
+  setPhase("thinking");
   document.body.classList.add("turn-active");   // 她正在组织语言 → 换「认真思考」
-  refreshPortrait();
-  ttsReset();                                   // 上一轮的音频（还在播的）作废
+  textMotionEnd=0; ttsReset();                                   // 上一轮的音频（还在播的）作废
   setBusy(true);
   scrollDown(true);   // 你刚发的话，一定要让你看见
 
@@ -1313,6 +1315,18 @@ async function send() {
   //    有它界面才不会永远转圈。
   const ctl = new AbortController();
   _activeCtl = ctl;
+  let presentation=Promise.resolve(),viewFrame=0;
+  const content=document.createTextNode("");her.bubble.append(content);
+  const reveal=(chunk,delivery)=>{
+    if(ctl.signal.aborted)return;
+    const end=conversation.append(chunk,performance.now()/1000,delivery);
+    if(chunk.trim()){
+      setPhase("responding");
+      if($("voiceToggle").dataset.on!=="1")textMotionEnd=end*1000;
+    }
+    content.appendData(chunk);
+    if(!viewFrame)viewFrame=requestAnimationFrame(()=>{viewFrame=0;scrollDown();});
+  };
   _stopRequested = false;
   let muted = false;          // 看门狗已经喊过话了，catch 里就别再喊一遍
   let watchdog = 0;
@@ -1335,19 +1349,28 @@ async function send() {
     });
     armWatchdog();               // 从"响应已建立"起算沉默
     for await (const { name, data } of readSSE(resp)) {
+      if(ctl.signal.aborted)break;
       armWatchdog();             // 每来一帧就重置
       switch (name) {
         // ★ event 要在 applyMood 之前落 —— 它俩都会触发换图
-        case "start":  setPortraitEvent(data.event || null); applyMood(data.mood, data.band); renderStatus(data.status, data.band); break;
-        case "delta":  her.bubble.textContent += data.text; ttsFeed(data.text); scrollDown(); break;
-        case "pause":  ttsPause(data.seconds); await doPause(data.seconds); break;
+        case "start":  applyMood(data.mood, data.band); renderStatus(data.status, data.band); break;
+        case "delta": {
+          const chunk=data.text||"";
+          ttsFeed(chunk,data.delivery);
+          presentation=presentation.then(()=>reveal(chunk,data.delivery));
+          break;
+        }
+        case "pause":
+          ttsPause(data.seconds);
+          presentation=presentation.then(()=>ctl.signal.aborted?undefined:doPause(data.seconds,ctl.signal));
+          break;
         // ★★ mood / status 是**回合末尾**才吐的，带的是**这一轮**的事件 ——
         //    原来这儿没接，于是"被暖到→脸红"要等**下一轮**才变脸。
         //    接上之后：她话说完，脸当场就变（"回过味来"该有的时机）。
-        case "mood":   patchPortraitEvent(data.event); applyMood(data.value, data.band); break;
-        case "status": patchPortraitEvent(data.event); renderStatus(data.text, data.band); break;
+        case "mood":   conversation.appraise(data.event); applyMood(data.value, data.band); break;
+        case "status": conversation.appraise(data.event); renderStatus(data.text, data.band); break;
         // ★ 文案由后端给（措辞要看后端才知道的状态：她有没有说半句）
-        case "error":  her.bubble.textContent += "\n（" + data.message + "）"; ttsReset(); break;
+        case "error":  await presentation; conversation.begin(); her.bubble.textContent += "\n（" + data.message + "）"; textMotionEnd=0; ttsReset(); break;
         case "done":   ttsFlush(); setConn("ok", "在"); break;
       }
     }
@@ -1358,16 +1381,67 @@ async function send() {
       setConn("off", "断了");
     }
   } finally {
+    await presentation;
+    cancelAnimationFrame(viewFrame);
     _activeCtl = null;
     clearTimeout(watchdog);
     her.msg.classList.remove("streaming");
     document.body.classList.remove("turn-active");
-    refreshPortrait();
     if (!_stopRequested) ttsFlush();   // 断流时也别把她最后半句吞掉
     setBusy(false);
+    restAfterVoice();
     scrollDown();
   }
 }
+
+let restTimer = 0;
+let micState = "off";
+function restAfterVoice() {
+  clearTimeout(restTimer);
+  if (_busy || micState !== "off") return;
+  if (voicePending() || performance.now()<textMotionEnd) {
+    $("stop").hidden = false;
+    restTimer = setTimeout(restAfterVoice, 100);
+  } else {
+    $("stop").hidden = true;
+    restTimer = setTimeout(() => setPhase("idle"), 300);
+  }
+}
+$("recordVoice").addEventListener("click", async () => {
+  if (_busy || micState === "changing") return;
+  const begin = micState === "off";
+  micState = "changing";
+  const button = $("recordVoice");
+  button.disabled = true;
+  $("send").disabled = true;
+  clearTimeout(restTimer);
+  if (begin) { conversation.begin(); textMotionEnd=0; ttsReset(); $("stop").hidden = true; }
+  try {
+    const response = await fetch(begin ? "/api/asr/begin" : "/api/asr/end", {method:"POST"});
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.detail || "录音失败");
+    micState = begin ? "on" : "off";
+    setPhase(begin ? "listening" : "idle");
+    if (!begin && result.text) {
+      $("input").value += result.text;
+      $("input").dispatchEvent(new Event("input"));
+      $("input").focus();
+    }
+  } catch(error) {
+    micState = "off";
+    setPhase("idle");
+    $("headStatus").textContent = error.message;
+  } finally {
+    button.textContent = micState === "on" ? "结束录音" : "语音输入";
+    button.disabled = false;
+    $("send").disabled = micState !== "off";
+  }
+});
+window.addEventListener("pagehide", () => {
+  if (micState === "on") navigator.sendBeacon("/api/asr/end");
+});
+setPhase("idle");
+
 
 /* ── 输入框：Enter 发，Shift+Enter 换行；随内容长高 ── */
 $("input").addEventListener("keydown", (e) => {
@@ -1381,9 +1455,10 @@ $("send").addEventListener("click", send);
 /* 停止：中断这一轮流。partial 的话留在气泡里 —— 她话说到一半停下，也该留着。
    ★ 声音也要当场断：不然文字停了，她的声音还在自顾自往下说。 */
 $("stop").addEventListener("click", () => {
-  if (!_activeCtl) return;
+  conversation.begin();
+  if (!_activeCtl) { textMotionEnd=0; ttsReset(); restAfterVoice(); return; }
   _stopRequested = true;
-  ttsReset();
+  textMotionEnd=0; ttsReset();
   _activeCtl.abort();
 });
 $("voiceToggle").addEventListener("click", () => {
@@ -1411,10 +1486,16 @@ try {
   console.warn("窗外背景初始化失败，只用纸面：", err);
 }
 
-preloadPortraits();
-initPortraitMotion();    // 视差（呼吸与交叉淡入在 CSS / refreshPortrait 里）
-initPortraitBoard();     // `?portraits=1` 的图鉴页 —— 纯前端，后端没起来也开得了
-initPortraitPreview();   // `?pfswap=1` 轮播（截"淡入中途"那一帧用）
+const stageCanvas=$("cubismAvatar"), original=$("pfSway");
+
+BaixingInkstar.mount(stageCanvas, now => {
+  const phase=document.body.dataset.phase || "idle";
+  const silent=$("voiceToggle").dataset.on!=="1";
+  const segment=silent?null:visualSpeech();
+  const spoken=silent?null:(segment?.text||"");
+  const lips=silent?{}:spoken?voiceShape():{level:0,form:0};
+  return conversation.sample({now,phase,...lips,band:document.body.dataset.band,spoken,delivery:segment?.delivery});
+}).then(() => {original.hidden=true;}).catch(err=>{console.warn(err);stageCanvas.hidden=true;original.hidden=false;});
 tickClock();
 setInterval(tickClock, 20000);
 startSession().then(() => setBusy(false));

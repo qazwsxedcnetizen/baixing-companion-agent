@@ -10,3 +10,11 @@ node_modules/
 dist/
 uploads/
 models/
+
+.coverage*
+htmlcov/
+.ruff_cache/
+.pytest_cache/
+浏览器缓存/
+日志/
+*.sqlite3*

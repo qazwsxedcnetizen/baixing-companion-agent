@@ -53,7 +53,7 @@ USER_FILE: Path = _COMPANION_DIR / "user.md"  # 她知道的关于你的事
 GOLDEN_FILE: Path = _COMPANION_DIR / "golden_set.yaml"  # 黄金对话集
 
 # ── 记忆库（不入库，见 .gitignore）─────────────────────
-MEMORY_DB: Path = _COMPANION_DIR / "memory.db"
+MEMORY_DB: Path = Path(os.getenv("BAIXING_MEMORY_DB", str(_COMPANION_DIR / "memory.db")))
 
 # ── 关系轴（慢变量）──────────────────────────────────
 # 她「能」露出多少的**上限**。四档：初识 / 熟悉 / 暧昧 / 确定。规则见 persona.md 第 3.1 节。

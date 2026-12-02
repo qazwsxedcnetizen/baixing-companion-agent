@@ -14,6 +14,8 @@
 from __future__ import annotations
 
 import sqlite3
+from threading import RLock
+from functools import wraps
 from datetime import datetime
 from pathlib import Path
 
@@ -29,6 +31,10 @@ CREATE TABLE IF NOT EXISTS messages (
     created_at TEXT NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS ix_messages_role_id ON messages(role, id);
+CREATE TABLE IF NOT EXISTS notes (
+    id INTEGER PRIMARY KEY, content TEXT NOT NULL UNIQUE
+);
 CREATE TABLE IF NOT EXISTS state (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -36,12 +42,25 @@ CREATE TABLE IF NOT EXISTS state (
 """
 
 
+def serialized(method):
+    @wraps(method)
+    def call(self, *args, **kwargs):
+        with self._lock:
+            try:
+                return method(self, *args, **kwargs)
+            except sqlite3.DatabaseError:
+                self.conn.rollback()
+                raise
+    return call
+
+
 class Memory:
     """白星的记忆库。用完记得 close()。"""
 
     def __init__(self, db_path: Path | None = None) -> None:
         self.db_path: Path = db_path or config.MEMORY_DB
-        self.conn: sqlite3.Connection = sqlite3.connect(self.db_path)
+        self.conn: sqlite3.Connection = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._lock = RLock()
         # WAL：写不阻塞读 —— CLI 和网页（v0.3 起）可能同时开着写同一个库。
         # busy_timeout：万一还是撞上了，等 5 秒再报错，别立刻抛 "database is locked"。
         self.conn.execute("PRAGMA journal_mode=WAL")
@@ -49,6 +68,7 @@ class Memory:
         self.conn.executescript(_SCHEMA)
         self.conn.commit()
 
+    @serialized
     def close(self) -> None:
         self.conn.close()
 
@@ -61,6 +81,7 @@ class Memory:
             for m in self.recent_with_time(max_pairs)
         ]
 
+    @serialized
     def recent_with_time(self, max_pairs: int) -> list[Message]:
         """同 `recent()`，但**多带 `created_at`** —— 前端要靠它按天分组。
 
@@ -77,6 +98,7 @@ class Memory:
             for role, content, created_at in reversed(rows)
         ]
 
+    @serialized
     def last_spoke_at(self) -> datetime | None:
         """你上一次开口的时间（最后一条 user 消息）。从来没有过则返回 None。"""
         row = self.conn.execute(
@@ -84,17 +106,20 @@ class Memory:
         ).fetchone()
         return datetime.fromisoformat(row[0]) if row else None
 
+    @serialized
     def count(self) -> int:
         """库里一共存了多少条消息。"""
         return int(self.conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0])
 
     # ── 状态（通用 key-value，见模块 docstring）──────────
 
+    @serialized
     def get_state(self, key: str) -> str | None:
         """读一个状态值；没有则返回 None。"""
         row = self.conn.execute("SELECT value FROM state WHERE key = ?", (key,)).fetchone()
         return row[0] if row else None
 
+    @serialized
     def set_state(self, key: str, value: str) -> None:
         """写一个状态值（存在则覆盖）。"""
         self.conn.execute(
@@ -106,6 +131,7 @@ class Memory:
 
     # ── 写 ──────────────────────────────────────────────
 
+    @serialized
     def add(self, role: str, content: str) -> None:
         """追加一条消息。role 只用 "user" / "assistant"。"""
         self.conn.execute(
@@ -113,3 +139,27 @@ class Memory:
             (role, content, datetime.now().isoformat(timespec="seconds")),
         )
         self.conn.commit()
+
+    @serialized
+    def remember(self, content: str):
+        with self.conn:
+            self.conn.execute("INSERT OR IGNORE INTO notes(content) VALUES (?)", (content,))
+        return self.conn.execute("SELECT id FROM notes WHERE content=?", (content,)).fetchone()[0]
+
+    @serialized
+    def notes(self):
+        return self.conn.execute("SELECT id, content FROM notes ORDER BY id DESC").fetchall()
+
+    @serialized
+    def forget(self, note_id):
+        with self.conn:
+            return self.conn.execute("DELETE FROM notes WHERE id=?", (note_id,)).rowcount == 1
+
+    def recall(self, query):
+        """在用户明确保存的笔记中按中文双字重合召回，最多两条。"""
+        def grams(text):
+            text = text.casefold().strip()
+            return set(zip(text, text[1:]))
+        tokens = grams(query)
+        ranked = sorted(((len(tokens & grams(s)), i, s) for i, s in self.notes()), reverse=True)
+        return [s for score, _, s in ranked[:2] if score > 0]
