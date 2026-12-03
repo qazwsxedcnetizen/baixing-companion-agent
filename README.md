@@ -1,33 +1,45 @@
-# 白星 · 陪伴 Agent
+# 白星 · 本机陪伴 Agent
 
-我用 FastAPI、LangChain 和 SQLite 做了一个有角色设定、能记住近期对话的本机陪伴助手。它通过 SSE 逐段返回回答，根据对话事件调整心情和界面，并支持文字转语音。聊天逻辑可以注入替代模型，方便离线测试。
+我用白星做本机中文陪聊。打开聊天窗口时能看到上一次的对话和角色状态，输入一句话后，文字随 SSE 事件逐段显示。短发学园模型在同一个窗口里响应动作和口型。
 
-![短发学园客户端实拍](docs/student.png)
+![新版短发学园默认窗口](docs/student.png)
 
-默认窗口与浏览器首页使用短发学园 Cubism 模型。无需密钥预览动作时，用浏览器打开 `desktop/打开白星连续动作.html`。早期桌宠保留在 `--pet` 模式。
+[打开离线动作预览文件](desktop/打开白星连续动作.html)（下载仓库后用浏览器打开）。
 
-## 在 Windows 本机运行
+## 实现与目录
 
-我使用 Python 3.13 验证。打开 PowerShell，在仓库根目录执行：
+每个进程服务一个本机档案。消息、状态和显式笔记保存在 SQLite，单连接的访问通过可重入锁串行化。同一进程的聊天回合共享异步锁。模型上下文取最近 25 轮，另按双字重合度选最多两条笔记。用户可以用“记住：我喜欢手冲咖啡”“查看记忆”“忘记编号：1”管理笔记。
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python -m pip install -r requirements.txt
-Copy-Item .env.example .env
+**运行入口**　`run.py` 启动聊天，`server.py` 提供 API，`turn.py` 管理回合，`memory.py` 存储记忆。
+
+**资源与测试**　`desktop/stage/student/` 包含模型及纹理，`tests/` 保存离线回归。
+
+```mermaid
+flowchart LR
+  UI[浏览器 / WebView2] --> API[FastAPI]
+  API --> T[回合与工具循环]
+  T --> M[LangChain 模型]
+  T --> DB[(SQLite)]
+  API --> V[TTS / 可选 ASR]
+  API -->|SSE| UI
 ```
 
-在本机的 `.env` 填写自己的 `DEEPSEEK_API_KEY`，并核对服务地址和可用模型名称。执行 `.\.venv\Scripts\python run.py --full --browser` 打开浏览器聊天界面。桌面立绘版可运行 `.\.venv\Scripts\python desktop\launch.pyw`，需要 Windows WebView2。语音输入另需 `faster-whisper`、`sounddevice` 以及录音设备；大模型文件可以通过 `ASR_MODEL_DIR` 指向 F 盘。
+## 业务流程
 
-我把发布版的用户资料设成空白示例。第一次运行会在本机建立记忆库。开发和验收过程见 [开发报告](开发报告.md)。
-
-## 回归测试
-
-在根目录运行以下命令，可复现十组离线回归。另有 `tests/test_appraise.py` 包含真实模型分类，运行它会调用外部服务。
-
-```powershell
-$env:PYTHONUTF8 = '1'
-Get-ChildItem tests\test_*.py | Where-Object Name -ne 'test_appraise.py' | ForEach-Object {
-    & .\.venv\Scripts\python $_.FullName
-    if ($LASTEXITCODE) { throw $_.Name }
-}
+```mermaid
+flowchart TD
+  A[发消息] --> B{显式记忆指令?}
+  B -->|是| C[保存 / 查看 / 删除笔记]
+  B -->|否| D[近期对话 + 相关笔记]
+  D --> E[流式模型回复与工具调用]
+  E --> F[正文增量与停顿]
+  F --> G[保存完整回复与心情]
 ```
+
+## 在本机复现
+
+按[安装与启动说明](docs/DEPLOYMENT.md)创建虚拟环境并完成配置。在根目录执行 `python run.py --browser`。 安装开发依赖后执行 `python run_checks.py`。253 项原有断言和 1 项跨线程、重启及档案隔离测试通过。Python 行覆盖率 55%。
+
+同一进程的多个窗口共享档案；多人服务需要认证和按用户路由记忆。笔记按字面匹配，近义表述可能漏召回。在线模型、真实麦克风、音频播放和长时间运行需单独联调。
+
+[接口说明](docs/API.md) · [架构](docs/ARCHITECTURE.md) · [实际测试](docs/TEST_REPORT.md) · [审查记录](docs/AUDIT_REPORT.md) · [变更记录](CHANGELOG.md)
