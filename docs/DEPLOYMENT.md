@@ -16,6 +16,6 @@ Copy-Item .env.example .env
 
 ## 测试环境
 
-在上述虚拟环境中安装 `python -m pip install -r requirements-dev.txt`。在仓库根目录执行 `python run_checks.py`。
+先在虚拟环境所在目录执行 `.\.venv\Scripts\Activate.ps1`，然后执行 `python -m pip install -r requirements-dev.txt`。在仓库根目录执行 `python run_checks.py`。
 
 默认端口 8001。首次使用可先打开仓库中的动作预览页。空密钥会阻止模型服务启动。为不同使用者启动独立进程，并在启动前设置 `BAIXING_MEMORY_DB` 指向各自的数据库文件。
