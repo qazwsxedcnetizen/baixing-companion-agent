@@ -1,6 +1,6 @@
 # 白星 · 本机陪伴 Agent
 
-[![回归测试](https://github.com/qazwsxedcnetizen/baixing-companion-agent/actions/workflows/regression.yml/badge.svg?branch=audit%2Fportfolio-20261201)](https://github.com/qazwsxedcnetizen/baixing-companion-agent/actions/workflows/regression.yml)
+[![回归测试](https://github.com/qazwsxedcnetizen/baixing-companion-agent/actions/workflows/regression.yml/badge.svg?branch=main)](https://github.com/qazwsxedcnetizen/baixing-companion-agent/actions/workflows/regression.yml)
 
 我用白星做本机中文陪聊。打开聊天窗口时能看到上一次的对话和角色状态，输入一句话后，文字随 SSE 事件逐段显示。短发学园模型在同一个窗口里响应动作和口型。
 
