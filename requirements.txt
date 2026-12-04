@@ -9,7 +9,7 @@ python-dotenv==1.2.1
 sse-starlette==3.3.4
 PyYAML==6.0.3
 edge-tts==7.3.1
-pywebview==6.2.1
+pywebview==6.2.1; platform_system == "Windows"
 pydantic==2.12.5
 pillow==12.2.0
 numpy==2.4.4

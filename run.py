@@ -103,7 +103,7 @@ def _block_forever() -> None:
 
 
 def main() -> None:
-    full = "--full" in sys.argv
+    full = "--pet" not in sys.argv or "--full" in sys.argv
     target = _URL if full else _URL + "static/pet.html"
 
     threading.Thread(target=_serve, daemon=True).start()

@@ -23,6 +23,8 @@
 from __future__ import annotations
 
 import asyncio
+import logging
+from uuid import uuid4
 import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -143,7 +145,12 @@ def create_app(
         app.state.appraiser = appraiser or appraise.build_appraiser()
         app.state.memory = memory or Memory()
         app.state.last_seen = None  # 由 /api/session/start 冻结
-        yield
+        app.state.chat_lock = asyncio.Lock()
+        try:
+            yield
+        finally:
+            if memory is None:
+                app.state.memory.close()
 
     app = FastAPI(title="白星", lifespan=lifespan)
 
@@ -247,7 +254,7 @@ def create_app(
         try:
             await asyncio.to_thread(asr.begin)
         except Exception as exc:  # noqa: BLE001 —— 设备被占 / 被拔掉
-            raise HTTPException(status_code=503, detail=f"打不开麦克风：{exc}") from exc
+            raise HTTPException(status_code=503, detail="麦克风不可用") from exc
         return {"ok": True}
 
     @app.post("/api/asr/end")
@@ -260,7 +267,7 @@ def create_app(
         try:
             text = await asyncio.to_thread(asr.end)
         except Exception as exc:  # noqa: BLE001 —— 模型下载失败 / 音频异常
-            raise HTTPException(status_code=503, detail=f"转写失败：{exc}") from exc
+            raise HTTPException(status_code=503, detail="语音转写暂时不可用") from exc
         return {"text": text}
 
     @app.post("/api/chat")
@@ -277,28 +284,33 @@ def create_app(
         mem: Memory = request.app.state.memory
         web_on = _web_enabled(mem)
         try:
-            async for kind, data in turn.run_turn(
-                request.app.state.model if web_on else request.app.state.model_plain,
-                request.app.state.appraiser,
-                mem,
-                request.app.state.last_seen,
-                text,
-                allow_web=web_on,
-            ):
-                yield stream.make(kind, data)
+            async with request.app.state.chat_lock:
+                async for kind, data in turn.run_turn(
+                    request.app.state.model if web_on else request.app.state.model_plain,
+                    request.app.state.appraiser,
+                    mem,
+                    request.app.state.last_seen,
+                    text,
+                    allow_web=web_on,
+                ):
+                    yield stream.make(kind, data)
         except asyncio.CancelledError:
             raise  # 客户端断开 —— 收拾现场的事交给 turn.run_turn 的 finally
         except Exception as exc:  # noqa: BLE001 —— 兜底：绝不让前端拿到一条断掉的流
+            ref = uuid4().hex
+            logging.getLogger(__name__).error("chat failed ref=%s type=%s", ref, type(exc).__name__)
             yield stream.make(
-                "error", {"message": f"服务端出错：{type(exc).__name__}: {exc}"}
+                "error", {"message": "对话暂时不可用，请稍后重试。", "request_id": ref}
             )
         yield stream.make("done", {})
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:
         """前端单页。"""
-        return FileResponse(config.STATIC_DIR / "index.html")
+        return FileResponse(desktop / "index.html")
 
+    desktop = config.STATIC_DIR.parent / "desktop"
+    app.mount("/stage", StaticFiles(directory=desktop / "stage"), name="stage")
     config.STATIC_DIR.mkdir(parents=True, exist_ok=True)
     app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
     return app

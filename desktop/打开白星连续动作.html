@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>白星 · 窗边</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#27382f;background:#f1efe6;font:16px/1.6 "Microsoft YaHei",sans-serif}
+main{max-width:1050px;margin:auto;min-height:100vh;display:grid;grid-template-columns:minmax(0,1.18fr) minmax(282px,.82fr)}
+.figure{position:relative;background:radial-gradient(ellipse at 48% 37%,#edeee4 5%,#d4e1d7 82%);overflow:hidden;height:100vh;min-height:500px}
+.figure:after{content:"";position:absolute;inset:16px;border:1px solid #63796b40;pointer-events:none}
+canvas,.poster{position:absolute;top:3.5%;width:100%;height:97%;object-fit:contain;object-position:center top;transform-origin:center 5%;transition:transform .65s ease}
+.close canvas,.close .poster{transform:scale(1.73)}[hidden]{display:none}
+section{align-self:center;padding:40px}h1{font:600 clamp(2.8rem,6vw,4.6rem)/1.1 "SimSun",serif;letter-spacing:.12em;margin:0 0 .35em}
+.status{color:#41624e;margin:.5rem 0 1.6rem}.quote{min-height:5em;max-width:22em;font:1.15rem/1.7 "SimSun",serif}
+button{font:inherit;cursor:pointer;color:inherit;background:#faf9f2;border:1px solid #adb6a8;border-radius:5px;padding:7px 12px;margin:0 5px 8px 0}
+button[aria-pressed="true"]{background:#33534a;color:#fff}button:focus-visible{outline:3px solid #b47949}
+.actions a{color:#375345;text-underline-offset:.2em;font-size:.9rem}.actions p{margin:.35em 0}.actions{margin-top:1.4rem;padding-top:1rem;border-top:1px solid #b9c0ae}label{display:block;font-size:.86rem;margin:1em 0 .6em}
+@media(max-width:720px){main{display:block}.figure{height:58svh;min-height:300px}section{padding:22px}.quote{min-height:3em}h1{font-size:36px}}
+@media(prefers-reduced-motion:reduce){canvas,.poster{transition:none}}
+</style><main><div id="figure" class="figure"><img class="poster" id="poster" src="stage/student/standing.webp" alt="系酒红蝴蝶结、穿奶油色开衫的短发白星"><canvas width="680" height="1020" id="actor" hidden aria-label="白星的实时模型"></canvas></div>
+<section><h1>白星</h1><p class="status" id="status" role="status">正在准备模型</p><p class="quote" id="line">她在窗边，等你开口。</p>
+<label>试一段对话</label><div id="choices"></div><div class="actions"><button id="zoom" aria-pressed="false">五官近景</button><button id="reset">回到待机</button><p><a href="白星·短发学园/白星·对白和动作.webm">看有声对白和动作</a></p></div></section></main>
+<script src="stage/core.js"></script><script src="stage/conversation.js"></script><script src="stage/student/offline.js"></script><script src="stage/inkstar/rig.js" data-base="../student/" data-model="student"></script>
+<script>
+const actor=document.getElementById('actor'),stateLine=document.getElementById('status'),line=document.getElementById('line');
+const scenarios=[
+ [
+  "普通聊天",
+  "今天窗外是什么天气？",
+  "云散开了一小块，刚好照到书上。",
+  "plain"
+ ],
+ [
+  "有点低落",
+  "今天站了一整天，腿都酸了。不想想办法，你陪我坐会儿。",
+  "行，坐着，我不劝你动。",
+  "comfort"
+ ],
+ [
+  "分享好消息",
+  "我刚看到邮件，面试过了！",
+  "过了就好啊。这封邮件等得值了。",
+  "delight"
+ ],
+ [
+  "久别重逢",
+  "白星，好久不见。",
+  "是你呀。好久不见，坐这儿。",
+  "greeting"
+ ],
+ [
+  "纠正误会",
+  "你听错了，是我周三回深圳，不是我妹妹。",
+  "周三，是你回深圳，不是你妹妹。是我听岔了还接得挺顺。这都七点了，今天晚上走？",
+  "repair"
+ ],
+ [
+  "拿不准",
+  "你觉得画里那盏灯是早晨还是傍晚的？",
+  "让我想想。光是暖的，可窗框那道影子又短。",
+  "ponder"
+ ],
+ [
+  "听明白了",
+  "对，我说的是留一块空白。",
+  "哦，原来你是说把右边空出来。那块留着好看。",
+  "affirm"
+ ],
+ [
+  "想独处",
+  "我想自己安静一会儿。",
+  "好。你想说话的时候再叫我。",
+  "reserve"
+ ]
+];
+const dialog=BaixingConversation.create(),buttons=[];let choice=-1,started=0,revealed=0,phase='idle';
+function show(next,text){phase=next;stateLine.textContent=({idle:'待机',listening:'聆听',thinking:'思考',responding:'回应'})[next];line.textContent=text;}
+function reset(){choice=-1;dialog.begin();buttons.forEach(b=>b.setAttribute('aria-pressed','false'));show('idle','她在窗边，等你开口。');}
+scenarios.forEach(([label,user,reply],i)=>{const b=document.createElement('button');buttons.push(b);b.textContent=label;b.setAttribute('aria-pressed','false');b.onclick=()=>{choice=i;revealed=0;dialog.begin(user);started=performance.now()/1000;buttons.forEach((v,j)=>v.setAttribute('aria-pressed',String(i===j)));show('listening','你说「'+user+'」');};choices.append(b);});
+document.querySelector('#zoom').onclick=function(){this.setAttribute('aria-pressed',String(document.querySelector('#figure').classList.toggle('close')));};
+document.querySelector('#reset').onclick=reset;
+function sample(now){
+ const age=now-started;
+ if(choice>=0){
+   const [,user,reply,delivery]=scenarios[choice];
+   if(age>=Math.max(7,3.15+reply.length/5.8+1.1)){reset();}
+   else if(age>=3.15){
+     const n=Math.min(reply.length,1+Math.floor((age-3.15)*5.8));
+     if(n>revealed){dialog.append(reply.slice(revealed,n),now,delivery);revealed=n;show('responding','白星说「'+reply.slice(0,n)+'」');}
+   }else if(age>=1.70&&phase!=='thinking'){show('thinking','她想了想。');}
+ }
+ return dialog.sample({phase,spoken:null,band:'平',now});
+}
+BaixingInkstar.mount(actor,sample).then(control=>{window.inkstarPreview=control;document.querySelector('#poster').hidden=true;reset();}).catch(error=>{stateLine.textContent='当前只能显示静态立绘';console.error(error);});
+</script></html>

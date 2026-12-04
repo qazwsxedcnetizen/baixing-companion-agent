@@ -1,0 +1,197 @@
+{
+  "Coat": {
+    "box": [
+      222,
+      568,
+      869,
+      1536
+    ],
+    "atlas": [
+      3,
+      658
+    ],
+    "coverage": "AAAAwAAAAgAAAAAAAIAHAAYAAAAAAAAAPwAPAAAAAAAAAP6BHwAAAAAAAAD8zz8AAAAAAAAA+P9/AAAAAAAAAPD//wAAAAAAAADg//8BAAAAAAAAwP//AwAAAAAAAID//w8AAAAAAACA//8fAAAAAAAAgP//fwAAAAAAAMD///8BAAAAAADA////BwAAAAAAwP///38AAAAAAOD/////AwAAAADw//////8DAAAA////////PwD8//////////8D+P//////////P/D////////////D////////////h////////////w////////////8P/P//////////H/j//////////z/w//////////9/wP//////////f4D///////////8A////////////Af7//////////wP8//////////8D+P//////////B+D//////////w/A//////////8fgP//////////PwD//////////38A/v////////9/APz//////////wD4//////////8B8P//////////A+D//////////wfA//////////8PAP//////////HwD+/////////z8A/P////////9/APj//////////wDw//////////8B4P//////////A8D//////////weA//////////8PAP//////////DwD+/////////x8A/P////////8/APj/////////fwDw//////////8A4P//////////AcD//////////wOA//////////8HAP//////////DwD+/////////x8A/P////////8/APj/////////PwDw/////////wcA4P///////38AAMD///////8PAACA////////AQAAAP//////HwAAAAD+/////wMAAAAA/P////8HAAAAAPj/////BwAAAADw/////w8AAAAA4P////8fAAAAAID/////PwAAAAAA/////38AAAAAAP7/////AAAAAAD8/////wEAAAAA+P////8DAAAAAPD/////BwAAAADg/////w8AAAAAwP////8PAAAAAID/////HwAAAAAA/////z8AAAAAAP7///9/AAAAAAD4/////wAAAAAA8P////8BAAAAAOD/////AwAAAADA/////wcAAAAAAP////8PAAAAAAD+////DwAAAAAA/P///x8AAAAAAPD///8/AAAAAADg////PwAAAAAAwP///z8AAAAAAAD///8/AAAAAAAA/v//fwAAAAAAAPz///8AAAAAAAD4////AQAAAAAA8P///wMAAAAAAOD///8HAAAAAADA////BwAAAAAAgP///x8AAAAAAAD+//8/AAAAAAAA/P//fwAAAAAAAPj///8AAAAAAADw////AQAAAAAA4P///wcAYAAAAMD///8PAHAAAACA////PwDwAAAAAP////8A+AEAAAD+////A/4HAAAA/P///4//HwAAAPj///////8AAADw////////BwAA4P///////z8AAMD/////////AQbA/////////88PgP//////////PwD//////////38A/v//////////APz//////////wE="
+  },
+  "CoatSleeveL": {
+    "box": [
+      0,
+      711,
+      316,
+      1536
+    ],
+    "atlas": [
+      656,
+      658
+    ],
+    "coverage": "AAQADAAAAIAfAAAAwB8AAADgPwAAAPA/AAAA+D8AAAD4fwAAAPx/AAAA/n8AAAD+fwAAAP7/AAAA//8AAAD//wAAgP//AACA//8AAID//wAAgP//AQCA//8BAMD//wEAwP//AQDA//8BAOD//wEA4P//AQDg//8BAOD//wEA8P//AQDw//8BAPD//wEA8P//AQDw//8BAPj//wMA+P//AwDw//8DAPD//wMA+P//AwD4//8DAPj//wMA+P//AwD8//8DAPz//wMA/P//AwH+//8DAP7//wMA/v//AwD///8DAP///wMA////AwD///8DAP///wOA////A4D///8DwP///wPA////A+D///8DwP///wPg////A+D///8D4P///wPg////A/D///8D8P///wPw////A/D///8D8P///wP4////B/j///8H+P///wf4////D/j///8P+P///w/4////H/D///8f8P///x/w////P+D///8/wP///z/A////P4D///8/AP///38A////fwD+//9/AP7//38A/v//fwD+//9/AP///38A////fwD/////AP////8A/////wD/////AP7///8A/P///wD4////APj///8A/P///wD8//9/APz//38A/P//fwD8//9/APz//38A/P//fwD4//9/APj//38A+P//fw=="
+  },
+  "CoatSleeveR": {
+    "box": [
+      690,
+      735,
+      1018,
+      1512
+    ],
+    "atlas": [
+      978,
+      658
+    ],
+    "coverage": "AAAMAAAAAHgAAAAA8AMAAADwBwAAAOA/AAAAwH8AAACA/wEAAID/AwAAAP8PAAAA/h8AAAD8PwAAAPj/AAAA+P8BAADw/wMAAOD/DwAAwP8fAACA/z8AAAD/fwACAP7/AAAA/P8BAAD4/wcAAPj/DwAA8P8fAADg/z8AAMD/fwAAgP//AQAA//8DAAD+/wcAAPz/DwAA+P8fAADw/z8AAOD//wAAwP//AQCA//8DAAD//wcAAP7/DwAA/P8fAAD8/z8AAPj//wAA8P//AQDg//8DAMD//wcAgP//DwAA//8PAADg/z8AAOD/fwAAwP//AACA//8BAAD//wcAAP7/HwAA/P8/AAD8//8AAPj//wEA8P//BwDg//8PAMD//z8AgP//fwCA////AQD///8DAP7//wcA/P//DwD4//8PAPj//x8A/P//HwD8//8/AP7//38A/v///wH/////B/////8P/v///x/4////P/D///9/4P////+A/////wH/////A/7///8D+P///wPw////B+D///8HwP///wfA////B8D///8PwP///x/A////H8D///8/wP///3/A////f4D///9/AP////8A/P///wHw////AcD///8BAP7//wMA8P//AACA//8AAAD8HwAAAOABAAAAAAAgAAA="
+  },
+  "BookHand": {
+    "box": [
+      533,
+      1066,
+      827,
+      1470
+    ],
+    "atlas": [
+      978,
+      1441
+    ],
+    "coverage": "AAAA+AMAAPB/AADg/38A4P//D8D///+B////P/D///8H/v//f8D///8P/P///4H///8/8P///wf+////wP///w/4////Af///z/g////B/z///+A////H/j///8B////P+D///8H/P//f4D///8D8P//HwD+//8BwP//DwD4//8AgP//HwD4//8DgP///wD4//8fAP///wfg////APz//x+A////A/D///8A/v//H8D///8B+P//PwD///8D4P//PwD8//8DgP//PwDg//8BAPz/HwAA//8BAMD/DwAA8H8AAAD+AQAAAA8AAAA="
+  },
+  "Head": {
+    "box": [
+      0,
+      0,
+      1010,
+      649
+    ],
+    "atlas": [
+      3,
+      3
+    ],
+    "coverage": "AAAAAAAAAOAfAAAAAAAAAAAAAAAAAAD8PwAAAAAAAAAAAAAAAAAA/38AAAAAAAAAAAAAAAAAwP9/AAAAAAAAAAAAAAAAAPj//z8ACwAAAAAAAAAAAAD8//9/gAEAAAAAAAAAAACA////fwAAAAAAAAAAAAAA+P////8ABgAAAAAAAAAAgP//////gAcAAAAAAAAAAPj/////f8ABAAAAAAAAAAD////////gAAAAAAAAAADA//////9/AAAAAAAAAAAA8P//////fwAAAAAAAAAAAPj//////z8AAAAAAAAAAAD+//////8/+AAAAAAAAAAA////////P3wAAAAAAAAAwP///////z98AAAAAAAAAOD///////8/NAAAAAAAAAD4////////Px4AAAAAAAAA/P///////x8cAAAAAAAAAP////////8fAAAAAAAAAID/////////HwAAAAAAAADA/////////w8HAAACAAAA8P////////+HYQAAAAAAAPj/////////AzAAAAAAAAD+/////////wMQAQAAAAAA//////////8DAAAAAAAAgP//////////AQAAAAAAAMD//////////wAAAAAAAADw//////////8AAAAQAAAA+P//////////AAAAAAAAAPz/////////fwAAAAAAAAD+/////////z8AAAAAAACA//////////8fAAAAAAAAwP//////////DwAAAAAAAPD//////////w8AAAAAAAD4//////////8PIAAAAAAA/P//////////BwAAAAAAAP///////////wcAAAAAAID///////////8DAAAAAADA////////////AwAAAAAA4P///////////wEAAAAAAPj///////////8AAgAAAAD8//////////9/AAAAAAAA////////////PwAAAAAAgP///////////x8AAAAAAOD///////////8PAAAAAADw////////////BwAAAAAA/P///////////wMAAAAAAP7///////////8BAAAAAID///////////9/AAAAAADA////////////PwAAEAAA8P///////////w8AAAgAAPj///////////8BAIAHAAD+////////////AAAAAAAA////////////fwAAAAAAgP///////////z8AAAAAAID///////////8fAAAAAADA////////////HwAAAAAAAADg/////////w8AAAAAAAAA4P///////wcAAAAAAAAAAOD//////x8AAAAAAAAAAADg//////8HAAAAAAAAAAAA4P//////AQAAAAAAAAAAAOD/////fwAAAAAAAAAAAADg/////x8AAAAAAAAAAAAA4P////8HAAAAAAAAAAAAAOD/////AQAAAAAAAAAAAADg////fwAAAAAAAAAAAAAA4P///x8AAAAAAAAAAAAAAOD///8HAAAAAAAAAAAAAADg////AQAAAAAAAAAAAAAA4P///wAAAAAAAAAAAAAAAODz/3cAAAAAAAAAAAAAAADg4f8YAAAAAAAAAAAAAAAA4MA/DAAAAAAAAAAAAAAAAGCABwIAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAA"
+  },
+  "LockL": {
+    "box": [
+      0,
+      467,
+      464,
+      714
+    ],
+    "atlas": [
+      3,
+      1632
+    ],
+    "coverage": "AAAA//8BAAAAAPz/DwAAAAD4/38AAAAA4P//AwABAID//x8ABACA////AAAAAP///wcAAAD8//8/AAAA+P///wMAAPD///8fAADA/////wAAAP////8HAAD+////PwAA+P////8BAOD/////DwCA/////38AAP7/////AwD4/////w8A4P////8/AAD//////wAA+P////8DAMD/////DwAA/P///z8AAPD/////AADA/////wEAAP7///8DAADw////AwAAwP///wcADACA//8HADgAAP7/BwBAAAD//w8A"
+  },
+  "LockR": {
+    "box": [
+      621,
+      475,
+      872,
+      701
+    ],
+    "atlas": [
+      1019,
+      3
+    ],
+    "coverage": "AMD/AQD4/wEA/P8BAP7/AQD//wGA//8AwP//B+D//w/w//8f+P//P/z//3/8//9//v////7////+//////////////////9/////f////x////8f////B////wf+//8D/P//B/j/fwPg/z8AgD8GAAA8AAA="
+  },
+  "Ribbon": {
+    "box": [
+      136,
+      0,
+      445,
+      460
+    ],
+    "atlas": [
+      656,
+      1489
+    ],
+    "coverage": "AAAA8AEAAAD+AwAAwP8HAADw/wcAAP//BwDg//8DAPz//wEA//8fAID//wEAwP8fAADg/wEAAPB/AAAA+B8AAAT4BwAAAPwBAAAA/gAAAIA/AAAA/B8AQMD/BwAA8P8DAAD8/wEAAP9/AADA/z8AAOD/DwAA8P8HAAD8/wMAAP7/AAAA/n8AAAD/PwAAAP8PAACA/wcAAMD/AwAA4P8BAADw/wAAAPA/AAAA8B8AAAD8BwAAAP8DAADA/wAAAOB/AAAA+D8AAAD8HwAAAP8HAACA/wMAAOD/AQAA+H8AAAD8PwAAAP4PAAAA/wcAAID/AQAAAP8AAAAAPgAAAAAfAAAAAAcAAADAAwAAAOAAAAAAcAAAAAAYAAAAAA=="
+  },
+  "EyeL": {
+    "box": [
+      387,
+      364,
+      502,
+      420
+    ],
+    "atlas": [
+      656,
+      1955
+    ],
+    "coverage": "4A/8H//v////9//gHwA="
+  },
+  "EyeR": {
+    "box": [
+      585,
+      354,
+      689,
+      408
+    ],
+    "atlas": [
+      978,
+      1851
+    ],
+    "coverage": "/MH//P/////+D38A"
+  },
+  "LidL": {
+    "box": [
+      387,
+      364,
+      502,
+      412
+    ],
+    "atlas": [
+      777,
+      1955
+    ],
+    "coverage": "4A/8H//v////538A"
+  },
+  "LidR": {
+    "box": [
+      585,
+      354,
+      689,
+      401
+    ],
+    "atlas": [
+      978,
+      1911
+    ],
+    "coverage": "/MH//P///3/+Aw=="
+  },
+  "MouthInside": {
+    "box": [
+      510,
+      509,
+      598,
+      539
+    ],
+    "atlas": [
+      978,
+      1964
+    ],
+    "coverage": "//////gB"
+  },
+  "UpperLip": {
+    "box": [
+      505,
+      498,
+      603,
+      520
+    ],
+    "atlas": [
+      656,
+      2017
+    ],
+    "coverage": "A////x8="
+  },
+  "LowerLip": {
+    "box": [
+      505,
+      511,
+      603,
+      539
+    ],
+    "atlas": [
+      777,
+      2009
+    ],
+    "coverage": "A///////AQ=="
+  }
+}

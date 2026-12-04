@@ -276,6 +276,18 @@ async def run_turn(
        **回合边界**（流开始前 / 流结束后），单行微秒级，从不出现在流式 chunk 之间 ——
        不会卡住 SSE 推送。`memory.py` 那边开了 WAL，CLI 与网页同时开着也不会锁死。
     """
+    if user_text.startswith("记住：") or user_text == "查看记忆" or user_text.startswith("忘记编号："):
+        if user_text == "查看记忆":
+            answer = "\n".join(f"{i}. {s}" for i, s in memory.notes()) or "还没有已保存的笔记。"
+        elif user_text.startswith("记住："):
+            note = user_text[3:].strip()
+            answer = f"已保存，编号 {memory.remember(note)}。" if 0 < len(note) <= 500 else "请提供 1 至 500 字的笔记。"
+        else:
+            number = user_text.split("：", 1)[1].strip()
+            removed = number.isascii() and number.isdigit() and len(number) <= 15 and memory.forget(int(number))
+            answer = "已移除这条笔记。" if removed else "未找到该编号。"
+        yield "delta", {"text": answer}
+        return
     memory.add("user", user_text)
 
     history = memory.recent(config.MAX_PAIRS_HISTORY)
@@ -301,6 +313,9 @@ async def run_turn(
         hint=hint,
         allow_web=allow_web,
     )
+    recalled = memory.recall(user_text)
+    if recalled:
+        payload.insert(-1, {"role": "user", "content": "以前保存的参考笔记：" + "\n".join(recalled)})
     parser = pause.PauseParser(config.PAUSE_SECONDS)
 
     try:
