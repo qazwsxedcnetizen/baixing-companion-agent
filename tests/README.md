@@ -1,21 +1,10 @@
-# companion/tests
+# 本地多模态对话与记忆管理系统 · 回归测试
 
-白星的**回归测试**。不是 pytest（本仓库没装 pytest），就是普通脚本 —— 全绿退出码 0。
-
-## 怎么跑
-
-在 `companion/` 目录下：
-
-```bash
-# 一次跑全部
-for t in tests/test_*.py; do
-  printf "%-16s " "$(basename $t)"
-  PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u "$t" | tail -1
-done
-```
+在仓库根目录激活虚拟环境并安装开发依赖后运行 `python run_checks.py`。该命令跳过调用外部 API 的 test_appraise.py。
 
 | 脚本 | 测什么 | 碰 API？ |
 |---|---|---|
+| `test_stream_recovery.py` | 10 个请求竞争同一档案，中途抛错后验证锁释放、错误脱敏和写入完整性 | 否 |
 | `test_mood.py` | 心情：数值 / 轮内回归 / 跨会话衰减 / absent 去重 | 否 |
 | `test_prompt.py` | prompt 拼接：事件段的开关、心情三档、体积 | 否 |
 | `test_pause.py` | 停顿标记的流式解析（**跨 chunk 切分**、半角容错、flush） | 否 |
@@ -31,9 +20,9 @@ done
 PowerShell 版（单个）：
 
 ```powershell
-cd D:\kkkk\PythonProject\companion
+
 $env:PYTHONUTF8 = "1"; $env:PYTHONIOENCODING = "utf-8"
-D:\conda-envs\langchain1.2\python.exe -u tests\test_mood.py
+python -u tests\test_mood.py
 ```
 
 ## 什么时候该跑

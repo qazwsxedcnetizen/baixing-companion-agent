@@ -6,7 +6,7 @@
 它守的是接线本身：事件顺序、以及**停顿标记不许泄漏进正文**。
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_sse.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_sse.py
 """
 
 from __future__ import annotations

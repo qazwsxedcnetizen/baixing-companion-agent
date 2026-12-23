@@ -9,7 +9,7 @@
      （这是本项目的老规矩：AI/重依赖必须可缺省）
 
 跑法（Git Bash，在 companion/ 下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_pet.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_pet.py
 """
 
 from __future__ import annotations

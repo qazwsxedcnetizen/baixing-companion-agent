@@ -1,7 +1,7 @@
 {
   "version": 1,
   "canvas": 1024,
-  "source": "D:\\kkkk\\图片\\baixing_live2d (2026-10-27, 豆包交付)",
+  "source": "source-assets/baixing_live2d (2026-10-27, 豆包交付)",
   "note": "eye_l 是镜像补的；源里那只眼的 sclera/iris 被抠坏了，详见 gen_rig.py 头注释",
   "pivot_head": [
     510,

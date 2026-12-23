@@ -12,8 +12,8 @@
   - 输出同时打到屏幕并存一份到 `.tmp-claude/golden_run.md`（便于多轮对比）。
 
 用法（Git Bash）：
-    cd /d/kkkk/PythonProject/companion
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u eval_golden.py
+
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u eval_golden.py
 
 ⚠️ 每次运行都是**一次采样**（模型有随机性）。要判断"真变化 vs 随机"，需多跑几轮对比。
 """

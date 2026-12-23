@@ -1,4 +1,4 @@
-"""白星 —— 命令行版（CLI）
+"""本地多模态对话与记忆管理系统 —— 命令行版（CLI）
 
   v0.1：能跟她说上话（读人设卡 + 流式输出）
   v0.2：对话存进 SQLite，重启不丢；她知道你多久没来了
@@ -8,15 +8,7 @@
   差别只在谁来消费：这里打印，网页把它包成 SSE 帧。改回合逻辑只改 `turn.py` 一处。
   （"滞后一轮"是什么意思，见 `turn.py` 的模块文档。）
 
-启动（PowerShell）：
-    cd D:\\kkkk\\PythonProject\\companion
-    $env:PYTHONUTF8 = "1"
-    $env:PYTHONIOENCODING = "utf-8"
-    D:\\conda-envs\\langchain1.2\\python.exe -u chat.py
-
-启动（Git Bash）：
-    cd /d/kkkk/PythonProject/companion
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u chat.py
+在仓库根目录激活虚拟环境，使用 python -X utf8 -u chat.py 启动。
 
 想看状态机在转：加环境变量 MOOD_DEBUG=1（每轮多打一行「事件 / 心情」）。
 网页版：`python -u run.py` → <http://127.0.0.1:8001>
@@ -61,7 +53,7 @@ async def main() -> None:
     # 会话开始的心情：读库 → 按空档衰减 → 「你很久没来」压一下（见 mood.start_of_session）
     mood_value = mood.start_of_session(memory)
 
-    print(f"🌙 白星 —— 输入 {config.EXIT_WORD} 退出")
+    print(f"本地多模态对话与记忆管理系统 —— 输入 {config.EXIT_WORD} 退出")
     print(f"   key  : {config.ENV_FILE}")
     print(f"   记忆 : {config.MEMORY_DB.name}（库中 {memory.count()} 条，本次载入 {loaded} 条）")
     print(f"   心情 : {mood_value:.0f}（{mood_word(mood_value)}）")
@@ -74,13 +66,13 @@ async def main() -> None:
                 #    等你的这段时间，循环里**没有别的事**要干。真要并发读输入才需要 to_thread。
                 user_input = input("你：").strip()
             except (EOFError, KeyboardInterrupt):
-                print("\n🌙 已退出。")
+                print("\n已退出。")
                 break
 
             if not user_input:
                 continue
             if user_input.lower() == config.EXIT_WORD:
-                print("🌙 已退出。")
+                print("已退出。")
                 break
 
             # 一个回合全在 turn.run_turn 里；这里只负责把它**打印成人看的字**

@@ -10,7 +10,7 @@
 无声无息。CSS 没有编译期，所以只能靠这个测试守着。
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_ui.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_ui.py
 """
 
 from __future__ import annotations

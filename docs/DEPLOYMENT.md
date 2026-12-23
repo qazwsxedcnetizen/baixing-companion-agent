@@ -1,4 +1,4 @@
-# 本机部署
+# 本地多模态对话与记忆管理系统 · 本机部署
 
 
 我使用 Python 3.13 验证。打开 PowerShell，在仓库根目录执行：
@@ -19,3 +19,7 @@ Copy-Item .env.example .env
 先在虚拟环境所在目录执行 `.\.venv\Scripts\Activate.ps1`，然后执行 `python -m pip install -r requirements-dev.txt`。在仓库根目录执行 `python run_checks.py`。
 
 默认端口 8001。首次使用可先打开仓库中的动作预览页。空密钥会阻止模型服务启动。为不同使用者启动独立进程，并在启动前设置 `BAIXING_MEMORY_DB` 指向各自的数据库文件。
+
+## 可选的素材重建
+
+运行现有界面无需原始素材。需要手动重新生成时，三个 gen_ 脚本从仓库下的 source-assets 读取背景图、人物图、baixing_live2d 子目录。也可设置 DIALOG_ASSETS 指向已有的素材根目录。原始素材目录已加入忽略列表。

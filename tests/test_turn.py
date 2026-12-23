@@ -12,7 +12,7 @@
   ③ 护栏**不许误伤慢的** —— 她慢慢写多久都行，只是不许长时间不出声
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_turn.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_turn.py
 """
 
 from __future__ import annotations

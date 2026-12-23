@@ -1,6 +1,6 @@
 """Live2D 分层素材 → 运行时图层（`static/live2d/*.webp` + `rig.json`）
 
-★ 源：`D:\\kkkk\\图片\\baixing_live2d\\layers\\` —— 豆包 2026-10-27 交付的 22 层
+★ 源：`source-assets/baixing_live2d/layers/` —— 豆包 2026-10-27 交付的 22 层
   （Reality Fabricator 导出，2048² 画布 + 几张 768² 的低分辨率层，等比 2.667× 正好对齐）。
 
 ★ 为什么必须过一遍脚本，不能直接拿来用：
@@ -20,13 +20,14 @@
 
 跑法（Git Bash，在 companion/ 下）：
 
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u gen_rig.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u gen_rig.py
     ... gen_rig.py --check     # 只报告会写什么，一个字节都不写
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import json
 from pathlib import Path
 
@@ -34,7 +35,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).resolve().parent
-SRC = Path(r"D:\kkkk\图片\baixing_live2d") / "layers"
+SRC = Path(os.environ.get("DIALOG_ASSETS", HERE / "source-assets")) / "baixing_live2d" / "layers"
 OUT = HERE / "static" / "live2d"
 
 S = 2048          # 源画布
@@ -235,7 +236,7 @@ def main() -> int:
     rig = {
         "version": 1,
         "canvas": SZ,
-        "source": "D:\\kkkk\\图片\\baixing_live2d (2026-10-27, 豆包交付)",
+        "source": "source-assets/baixing_live2d (2026-10-27, 豆包交付)",
         "note": "eye_l 是镜像补的；源里那只眼的 sclera/iris 被抠坏了，详见 gen_rig.py 头注释",
         # 整头绕脖根转；1024 坐标
         "pivot_head": [510, 500],

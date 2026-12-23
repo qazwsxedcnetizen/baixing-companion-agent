@@ -7,17 +7,18 @@
 
 跑法（Git Bash，在 companion/ 下）：
 
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u gen_portraits.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u gen_portraits.py
     ... gen_portraits.py --force     # 全部重转（默认只转"缺的 / 原图更新过的"）
     ... gen_portraits.py --check     # 只看差什么，一个字节都不写
 
-原图放 `D:\\kkkk\\图片\\人物图\\<中文名>.png`；`<中文名>` 必须和 index.html 里
+原图放 `source-assets/人物图/<中文名>.png`；`<中文名>` 必须和 index.html 里
 `PORTRAITS` 的 `cn` **一字不差**（连全角逗号「，」都算），否则这里会报"找不到原图"。
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -26,7 +27,7 @@ from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 HTML = HERE / "static" / "index.html"
-SRC_DIR = Path(r"D:\kkkk\图片\人物图")
+SRC_DIR = Path(os.environ.get("DIALOG_ASSETS", HERE / "source-assets")) / "人物图"
 DST_DIR = HERE / "static" / "portraits"
 SIZE = (480, 640)          # 3:4 —— 原图也正好是 3:4，所以直接缩放，不补边
 QUALITY = 82

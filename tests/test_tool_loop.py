@@ -7,7 +7,7 @@
   ④ DeepSeek Search 的返回能被压成模型读得懂的短文本（优先 summary）
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_tool_loop.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_tool_loop.py
 """
 
 from __future__ import annotations
