@@ -18,3 +18,5 @@ htmlcov/
 浏览器缓存/
 日志/
 *.sqlite3*
+
+/source-assets/

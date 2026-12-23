@@ -1,7 +1,7 @@
 """appraise.py 自测 —— A 半不碰 API，B 半真发请求（要 `chapter1/.env` 里的 key）。
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_appraise.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_appraise.py
 
 （不是 pytest —— 本仓库没装 pytest。它就是普通脚本，全绿退出码 0。）
 """

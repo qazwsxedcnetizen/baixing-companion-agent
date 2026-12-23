@@ -1,7 +1,7 @@
 """prompt.py 自测 —— 只验「事件段」的开关与心情分档。全程不碰 API。
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_prompt.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_prompt.py
 """
 
 from __future__ import annotations

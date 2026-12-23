@@ -1,22 +1,7 @@
-"""白星 —— 启动入口（原生窗口）
+"""本地多模态对话与记忆管理系统 · 桌面入口
 
-    cd D:\\kkkk\\PythonProject\\companion
-    $env:PYTHONUTF8=1; $env:PYTHONIOENCODING='utf-8'; D:\\conda-envs\\langchain1.2\\python.exe -u run.py
-
-**默认开的是桌宠窗口**（360×560、无边框、置顶、可拖）—— 页面是 `static/pet.html`。
-想开原来那个 1080×740 的大窗（历史 / 氛围条 / 图鉴页都在那儿）：
-
-    ... -u run.py --full
-
-⚠️ **那两个环境变量前缀别省** —— 少了它们，只要输出被重定向（管道 / 写文件），
-   光 `print("🌙 …")` 这行就会 `UnicodeEncodeError` 把启动打死。
-   （上面是 PowerShell 写法；cmd 用 `set PYTHONUTF8=1&& set PYTHONIOENCODING=utf-8&& …`）
-
-想在浏览器里开（不开窗口；`--full` 可叠加）：
-
-    ... -u run.py --browser
-    ... -u run.py --full --browser
-
+在仓库根目录激活虚拟环境，使用 python -X utf8 -u run.py 启动。
+--browser 使用浏览器，--full 使用完整窗口。
 命令行版仍然是 `python -u chat.py`。
 
 外壳用 **pywebview**：后台线程起 uvicorn，主线程开一个**原生窗口**
@@ -99,7 +84,7 @@ def _block_forever() -> None:
         while True:
             time.sleep(1)
     except KeyboardInterrupt:
-        print("\n🌙 已退出。")
+        print("\n已退出。")
 
 
 def main() -> None:
@@ -109,7 +94,7 @@ def main() -> None:
     threading.Thread(target=_serve, daemon=True).start()
     if not _wait_until_up():
         print("⚠️ 服务没起来（端口被占？）—— 下面应该有报错。")
-    print(f"🌙 白星 —— {target}")
+    print(f"本地多模态对话与记忆管理系统 —— {target}")
 
     if "--browser" in sys.argv:
         webbrowser.open(target)
@@ -125,10 +110,10 @@ def main() -> None:
         return
 
     if full:
-        webview.create_window("白星", target, width=1080, height=740, min_size=(860, 560))
+        webview.create_window("本地多模态对话与记忆管理系统", target, width=1080, height=740, min_size=(860, 560))
     else:
         webview.create_window(
-            "白星",
+            "本地多模态对话与记忆管理系统",
             target,
             width=_PET_SIZE[0],
             height=_PET_SIZE[1],

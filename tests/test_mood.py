@@ -1,7 +1,7 @@
 """mood.py 自测 —— 全程不碰 API、不碰真库。
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_mood.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_mood.py
 
 （不是 pytest —— 本仓库没装 pytest。它就是普通脚本，全绿退出码 0。）
 """

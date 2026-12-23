@@ -20,7 +20,7 @@ const _HOUR = (() => {
    ★★ 两张表管到底。想加图**只动这两张**，别处一个字不用改：
         PORTRAITS       —— 有哪些图（原图中文名 `cn` ←→ 文件名 `slug`）
         PORTRAIT_RULES  —— 什么时候用哪张（**顺序即优先级**，第一条命中的胜出）
-   加一张图：① 原图（**中文名.png**）丢进 `D:\kkkk\图片\人物图\`
+   加一张图：① 原图（**中文名.png**）丢进 `source-assets/人物图/`
              ② 这儿 PORTRAITS 加一行  ③ 想让它出现，在 PORTRAIT_RULES 的某条里塞进 slugs
              ④ 跑 `python gen_portraits.py` 转 480x640 的 WebP 进 static/portraits/
    ★ 哪张什么时候出现看不清？地址后面加 `?portraits=1` —— 图鉴页，全铺开对一遍。

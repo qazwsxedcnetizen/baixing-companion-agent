@@ -1,7 +1,7 @@
 """status.py 自测 —— 纯函数，不碰 API、不碰网络。
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_status.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_status.py
 """
 
 from __future__ import annotations

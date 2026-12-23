@@ -7,7 +7,7 @@
   ④ 合成挂住时会被 TTS_TIMEOUT 掐断，而不是永远等
 
 跑法（Git Bash，在 companion/ 目录下）：
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u tests/test_voice.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u tests/test_voice.py
 """
 
 from __future__ import annotations

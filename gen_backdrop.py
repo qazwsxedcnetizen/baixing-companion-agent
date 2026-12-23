@@ -8,24 +8,25 @@
 
 跑法（Git Bash，在 companion/ 下）：
 
-    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 /d/conda-envs/langchain1.2/python.exe -u gen_backdrop.py
+    PYTHONUTF8=1 PYTHONIOENCODING=utf-8 python -u gen_backdrop.py
     ... gen_backdrop.py --force      # 忽略时间戳，全部重转
 
 换一幅景：改下面 `PICK` 那个数字（1 民居 / 2 塔 / 3 石拱桥 / 4 茅草屋 / 5 长河村落），再跑一次。
 ⚠️ 3 / 4 的名字先前写反过 —— 已按原图核对：3 是**石拱桥**、4 是**茅草屋**。
-原图放 `D:\\kkkk\\图片\\背景图\\背景<PICK>.png` 和 `背景<PICK>夜晚.png`。
+原图放 `source-assets/背景图/背景<PICK>.png` 和 `背景<PICK>夜晚.png`。
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-SRC_DIR = Path(r"D:\kkkk\图片\背景图")
+SRC_DIR = Path(os.environ.get("DIALOG_ASSETS", HERE / "source-assets")) / "背景图"
 DST_DIR = HERE / "static" / "backdrop"
 
 PICK = 5                   # ← 她要哪一幅（1 民居 / 2 塔 / 3 石拱桥 / 4 茅草屋 / 5 长河村落）

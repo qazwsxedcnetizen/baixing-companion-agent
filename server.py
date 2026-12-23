@@ -1,4 +1,4 @@
-"""白星 —— 网页版后端（FastAPI + SSE）
+"""本地多模态对话与记忆管理系统 —— 网页版后端（FastAPI + SSE）
 
 `chat.py` 是命令行版，这里是网页版 —— **回合逻辑完全共用 `turn.py`**。
 本文件只做三件事：把回合事件包成 SSE 帧、托管那个无构建单页、管会话级的状态。
@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from time import perf_counter
 from uuid import uuid4
 import json
 from collections.abc import AsyncIterator
@@ -152,7 +153,7 @@ def create_app(
             if memory is None:
                 app.state.memory.close()
 
-    app = FastAPI(title="白星", lifespan=lifespan)
+    app = FastAPI(title="本地多模态对话与记忆管理系统", lifespan=lifespan)
 
     @app.post("/api/session/start")
     async def session_start(request: Request) -> dict:
@@ -283,6 +284,9 @@ def create_app(
             return
         mem: Memory = request.app.state.memory
         web_on = _web_enabled(mem)
+        started = perf_counter()
+        first = None
+        status = "cancelled"
         try:
             async with request.app.state.chat_lock:
                 async for kind, data in turn.run_turn(
@@ -293,14 +297,27 @@ def create_app(
                     text,
                     allow_web=web_on,
                 ):
+                    if kind == "delta" and first is None and data.get("text", "").strip():
+                        first = perf_counter()
+                    if kind == "error":
+                        status = "error"
                     yield stream.make(kind, data)
+                if status != "error":
+                    status = "complete"
         except asyncio.CancelledError:
             raise  # 客户端断开 —— 收拾现场的事交给 turn.run_turn 的 finally
         except Exception as exc:  # noqa: BLE001 —— 兜底：绝不让前端拿到一条断掉的流
+            status = 'error'
             ref = uuid4().hex
             logging.getLogger(__name__).error("chat failed ref=%s type=%s", ref, type(exc).__name__)
             yield stream.make(
                 "error", {"message": "对话暂时不可用，请稍后重试。", "request_id": ref}
+            )
+        finally:
+            logging.getLogger(__name__).info(
+                "chat status=%s ttft_ms=%s total_ms=%.1f", status,
+                "-" if first is None else round(1000 * (first - started), 1),
+                1000 * (perf_counter() - started),
             )
         yield stream.make("done", {})
 
